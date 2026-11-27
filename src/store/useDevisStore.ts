@@ -9,21 +9,26 @@ import { normalizeDevisStatut, detecterTypeDevis } from '../utils/devisStatus';
 import { Devis } from '../types';
 
 function toSupabaseRow(devis: Partial<Devis> & Record<string, any>) {
+  const typeVal = devis.typeDevis || devis.type || detecterTypeDevis(devis) || 'STANDARD';
+  const refVal = devis.reference || devis.numero || `DEV-${Date.now()}`;
+  const tvaVal = devis.montantTVA !== undefined ? devis.montantTVA : (devis.tva !== undefined ? devis.tva : 0);
   return {
-    numero: devis.numero,
-    client_id: devis.clientId || null,
-    client_nom: devis.clientNom || null,
-    type_devis: devis.typeDevis || devis.type || detecterTypeDevis(devis),
+    reference: refVal,
+    numero: devis.numero || refVal,
+    client_id: devis.clientId || devis.client_id || null,
+    client_nom: devis.clientNom || devis.client_nom || null,
+    type: typeVal,
+    type_devis: typeVal,
     objet: devis.objet || null,
-    montant_ht: devis.montantHT || 0,
-    montant_tva: devis.montantTVA || 0,
-    montant_ttc: devis.montantTTC || 0,
-    montant_total: devis.montantTotal || devis.montantTTC || 0,
+    montant_ht: devis.montantHT ?? devis.montant_ht ?? 0,
+    tva: tvaVal,
+    montant_ttc: devis.montantTTC ?? devis.montant_ttc ?? 0,
+    montant_total: devis.montantTotal || devis.montantTTC || devis.montant_ttc || 0,
     statut: devis.statut || 'BROUILLON',
-    date_devis: devis.dateDevis || getTodayISO(),
-    date_validation: devis.dateValidation || null,
-    date_annulation: devis.dateAnnulation || null,
-    date_transformation: devis.dateTransformation || null,
+    date_devis: devis.dateDevis || devis.date_devis || getTodayISO(),
+    date_validation: devis.dateValidation || devis.date_validation || null,
+    date_annulation: devis.dateAnnulation || devis.date_annulation || null,
+    date_transformation: devis.dateTransformation || devis.date_transformation || null,
     notes: devis.notes || null,
   };
 }
@@ -204,17 +209,19 @@ export const useDevisStore = create<DevisStoreState>()(
           }));
           // Sauvegarder les lignes dans lignes_devis
           if (nouveauDevis.lignes && nouveauDevis.lignes.length > 0) {
-            const lignesRows = nouveauDevis.lignes.map((l, idx) => ({
-              devis_id: data.id,
-              designation: l.designation || '',
-              quantite: parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 0,
-              ml: parseFloat(l.ml) || parseFloat(l.longueur) || 0,
-              pt: parseFloat(l.pt) || 0,
-              unite: l.unite || l.typeProfil || l.typeTravail || null,
-              pu: parseFloat(l.pu) || 0,
-              montant: parseFloat(l.montant) || (parseFloat(l.surface || l.qte || l.quantite || l.longueur || 0) * parseFloat(l.pu || 0)),
-              ordre: idx,
-            }));
+            const lignesRows = nouveauDevis.lignes.map((l: any, idx: number) => {
+              const desc = l.designation || l.description || `Ligne ${idx + 1}`;
+              const qteVal = parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 1;
+              const puVal = parseFloat(l.pu) || parseFloat(l.prix_unitaire) || 0;
+              const totalVal = parseFloat(l.montant) || parseFloat(l.montant_total) || (qteVal * puVal);
+              return {
+                devis_id: data.id,
+                description: desc,
+                quantite: qteVal,
+                prix_unitaire: puVal,
+                montant_total: totalVal,
+              };
+            });
             try {
               const { error: le } = await supabase.from('lignes_devis').insert(lignesRows);
               if (le) logger.error('Supabase lignes_devis insert:', le.message);
@@ -268,17 +275,19 @@ export const useDevisStore = create<DevisStoreState>()(
           try {
             await supabase.from('lignes_devis').delete().eq('devis_id', id);
             if (lignesMaj.length > 0) {
-              const lignesRows = lignesMaj.map((l, idx) => ({
-                devis_id: id,
-                designation: l.designation || '',
-                quantite: parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 0,
-                ml: parseFloat(l.ml) || parseFloat(l.longueur) || 0,
-                pt: parseFloat(l.pt) || 0,
-                unite: l.unite || l.typeProfil || l.typeTravail || null,
-                pu: parseFloat(l.pu) || 0,
-                montant: parseFloat(l.montant) || (parseFloat(l.surface || l.qte || l.quantite || l.longueur || 0) * parseFloat(l.pu || 0)),
-                ordre: idx,
-              }));
+              const lignesRows = lignesMaj.map((l: any, idx: number) => {
+                const desc = l.designation || l.description || `Ligne ${idx + 1}`;
+                const qteVal = parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 1;
+                const puVal = parseFloat(l.pu) || parseFloat(l.prix_unitaire) || 0;
+                const totalVal = parseFloat(l.montant) || parseFloat(l.montant_total) || (qteVal * puVal);
+                return {
+                  devis_id: id,
+                  description: desc,
+                  quantite: qteVal,
+                  prix_unitaire: puVal,
+                  montant_total: totalVal,
+                };
+              });
               const { error: le } = await supabase.from('lignes_devis').insert(lignesRows);
               if (le) logger.error('Supabase lignes_devis update:', le.message);
             }

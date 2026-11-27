@@ -42,6 +42,7 @@ export const useParametresStore = create(
       maxTentativesConnexion: 3,
       filigraneActif: true,
       auditActif: true,
+      otpActif: true,
 
       // Notifications
       notifBudgetDepasse: true,
@@ -93,6 +94,7 @@ export const useParametresStore = create(
       setTimeoutSession: (v) => set({ timeoutSession: v }),
       setMaxTentativesConnexion: (v) => set({ maxTentativesConnexion: v }),
       setFiligraneActif: (v) => set({ filigraneActif: v }),
+      setOtpActif: (v) => set({ otpActif: v }),
       setNotifications: (notifs) => set(notifs),
 
       updateInfosEntreprise: (infos) => {

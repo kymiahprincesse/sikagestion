@@ -8,6 +8,7 @@ import ClientSelect from '../../components/ClientSelect'
 import { formatDateLong, formatFCFA, generateSecureId } from '../../utils/format'
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
+import DesignationInput from '../../components/DesignationInput'
 
 const TYPES_TOLE = [
   'Galvanisé',
@@ -558,12 +559,10 @@ export default function DevisPliage() {
                   return (
                     <tr key={ligne.id} className="hover:bg-rougeClair transition-colors">
                       <td className="border border-argent px-4 py-2">
-                        <input
-                          type="text"
+                        <DesignationInput
                           value={ligne.designation}
-                          onChange={(e) => modifierLigne(ligne.id, 'designation', e.target.value)}
+                          onChange={(val) => modifierLigne(ligne.id, 'designation', val)}
                           placeholder="Description de la pièce..."
-                          className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:ring-1 focus:ring-rouge"
                         />
                       </td>
                       <td className="border border-argent px-4 py-2">

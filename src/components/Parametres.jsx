@@ -50,6 +50,7 @@ export default function Parametres() {
     maxTentativesConnexion: store.maxTentativesConnexion ?? 3,
     filigraneActif: store.filigraneActif ?? true,
     auditActif: store.auditActif ?? true,
+    otpActif: store.otpActif ?? true,
   });
 
   const [notifs, setNotifs] = useState({
@@ -100,8 +101,9 @@ export default function Parametres() {
     store.setTimeoutSession(securite.timeoutSession);
     store.setMaxTentativesConnexion(securite.maxTentativesConnexion);
     store.setFiligraneActif(securite.filigraneActif);
+    store.setOtpActif(securite.otpActif);
     logModification(AUDIT_MODULES.PARAMETRES, 'Sécurité',
-      `Timeout ${securite.timeoutSession}min — Filigrane ${securite.filigraneActif ? 'actif' : 'inactif'}`);
+      `Timeout ${securite.timeoutSession}min — Filigrane ${securite.filigraneActif ? 'actif' : 'inactif'} — OTP ${securite.otpActif ? 'actif' : 'inactif'}`);
     success('Paramètres sécurité sauvegardés');
   };
 
@@ -270,6 +272,8 @@ export default function Parametres() {
             onChange={v => setSecurite({...securite, maxTentativesConnexion: parseInt(v)})} />
           <Toggle label="Activer filigrane sur documents" checked={securite.filigraneActif}
             onChange={v => setSecurite({...securite, filigraneActif: v})} />
+          <Toggle label="Double Authentification OTP (Sécurité renforcée à la connexion)" checked={securite.otpActif}
+            onChange={v => setSecurite({...securite, otpActif: v})} />
           <Toggle label="Activer l'audit (réservé SUPER_ADMIN)" checked={securite.auditActif}
             onChange={v => setSecurite({...securite, auditActif: v})} disabled />
         </div>

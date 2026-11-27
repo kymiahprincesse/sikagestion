@@ -12,6 +12,7 @@ import { useEncaissementsStore } from '../store/useEncaissementsStore'
 import { useUtilisateursStore } from '../store/useUtilisateursStore'
 import { useNotificationsStore } from '../store/useNotificationsStore'
 import { useJournalStore } from '../store/useJournalStore'
+import { useDesignationsStore } from '../store/useDesignationsStore'
 
 import { offlineQueue } from '../services/offlineQueue'
 import { logger } from '../utils/logger'
@@ -140,7 +141,7 @@ export default function DataLoader() {
             type: d.type_devis,
             objet: d.objet,
             montantHT: parseFloat(d.montant_ht || 0),
-            montantTVA: parseFloat(d.montant_tva || 0),
+            montantTVA: parseFloat(d.montant_tva || d.tva || 0),
             montantTTC: parseFloat(d.montant_ttc || 0),
             ttc: parseFloat(d.montant_ttc || 0),
             montantTotal: parseFloat(d.montant_total || 0),
@@ -157,6 +158,7 @@ export default function DataLoader() {
               : (lignesMap[d.id] || [])
           }))
           setDevis(devis)
+          useDesignationsStore.getState().synchroniserDepuisDevis(devis)
         }
         
         // APPELS D'OFFRES

@@ -8,6 +8,7 @@ import ClientSelect from '../../components/ClientSelect'
 import { formatDateLong, formatFCFA } from '../../utils/format'
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
+import DesignationInput from '../../components/DesignationInput'
 
 const FORMES_RESERVOIR = ['Cylindrique', 'Sphérique', 'Rectangulaire', 'Conique']
 const TYPES_ACIER = ['A36', 'A516 Grade 70', 'A283 Grade C', 'Inox 304', 'Inox 316']
@@ -870,11 +871,9 @@ export default function DevisReservoir() {
                       return (
                         <tr key={ligne.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                           <td className="border border-argent px-4 py-2">
-                            <input
-                              type="text"
+                            <DesignationInput
                               value={ligne.designation}
-                              onChange={(e) => modifierLigneCommerciale(ligne.id, 'designation', e.target.value)}
-                              className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge"
+                              onChange={(val) => modifierLigneCommerciale(ligne.id, 'designation', val)}
                               placeholder="Désignation..."
                             />
                           </td>

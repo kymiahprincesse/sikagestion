@@ -8,6 +8,7 @@ import ClientSelect from '../../components/ClientSelect'
 import { formatFCFA, generateSecureId } from '../../utils/format'
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
+import DesignationInput from '../../components/DesignationInput'
 const TRAITEMENTS = ['Galvanisation à chaud', 'Peinture antirouille', 'Métallisation', 'Aucun']
 
 const LIGNE_VIDE = {
@@ -421,7 +422,11 @@ export default function DevisCharpente() {
                   return (
                     <tr key={ligne.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                       <td className="border border-argent px-4 py-2">
-                        <input type="text" value={ligne.designation} onChange={(e) => modifierLigne(ligne.id, 'designation', e.target.value)} className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge" placeholder="Désignation..." />
+                        <DesignationInput
+                          value={ligne.designation}
+                          onChange={(val) => modifierLigne(ligne.id, 'designation', val)}
+                          placeholder="Désignation..."
+                        />
                       </td>
                       <td className="border border-argent px-4 py-2">
                         <input type="text" value={ligne.surface} onChange={(e) => modifierLigne(ligne.id, 'surface', e.target.value)} className="w-full px-2 py-1 border border-argent rounded text-center focus:outline-none focus:border-rouge" placeholder="m²..." />

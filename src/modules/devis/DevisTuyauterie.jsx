@@ -8,6 +8,7 @@ import ClientSelect from '../../components/ClientSelect'
 import { formatFCFA, generateSecureId } from '../../utils/format'
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useLocation, useNavigate } from 'react-router-dom'
+import DesignationInput from '../../components/DesignationInput'
 
 const TYPES_TUYAU = ['Acier noir', 'Acier galvanisé', 'Inox 304', 'Inox 316', 'PVC', 'PEHD']
 const PRESSIONS = ['PN10', 'PN16', 'PN25', 'PN40']
@@ -387,7 +388,11 @@ export default function DevisTuyauterie() {
                   return (
                     <tr key={ligne.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                       <td className="border border-argent px-4 py-2">
-                        <input type="text" value={ligne.designation} onChange={(e) => modifierLigne(ligne.id, 'designation', e.target.value)} className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge" placeholder="Désignation..." />
+                        <DesignationInput
+                          value={ligne.designation}
+                          onChange={(val) => modifierLigne(ligne.id, 'designation', val)}
+                          placeholder="Désignation..."
+                        />
                       </td>
                       <td className="border border-argent px-4 py-2">
                         <select value={ligne.typeTuyau} onChange={(e) => modifierLigne(ligne.id, 'typeTuyau', e.target.value)} className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge">

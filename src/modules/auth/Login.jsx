@@ -4,7 +4,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useUtilisateursStore } from '../../store/useUtilisateursStore';
 import SikaLogo from '../../components/SikaLogo';
 import BackendStatusIndicator from '../../components/BackendStatusIndicator';
-import { Eye, EyeOff, ArrowLeft, Mail, KeyRound, CheckCircle, Copy, Check } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, Mail, KeyRound, CheckCircle, Copy, Check, ShieldCheck, RefreshCw, Sparkles } from 'lucide-react';
 
 const INPUT_STYLE = {
   width: '100%', padding: '11px 14px', border: '1.5px solid var(--color-border)',
@@ -52,7 +52,21 @@ const Login = () => {
   const [isLoadingRecup, setIsLoadingRecup] = useState(false);
   const [isLoadingReinit, setIsLoadingReinit] = useState(false);
 
+  /* ── Validation OTP 2FA ── */
+  const [otpSessionData, setOtpSessionData] = useState(null);
+  const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
+  const [erreurOtp, setErreurOtp] = useState('');
+  const [tempsRestantOtp, setTempsRestantOtp] = useState(300);
+  const [isLoadingOtp, setIsLoadingOtp] = useState(false);
+  const [cooldownResend, setCooldownResend] = useState(0);
+  const [copiedOtp, setCopiedOtp] = useState(false);
+  const otpInputRefs = useRef([]);
+  const otpTimerRef = useRef(null);
+
   const loginAction = useAuthStore(state => state.login);
+  const validerOTPAction = useAuthStore(state => state.validerOTP);
+  const renvoyerOTPAction = useAuthStore(state => state.renvoyerOTP);
+  const annulerOTPAction = useAuthStore(state => state.annulerOTP);
   const genererCodeRecuperation = useUtilisateursStore(state => state.genererCodeRecuperation);
   const reinitialiserAvecCode = useUtilisateursStore(state => state.reinitialiserAvecCode);
   const envoyerEmailRecuperation = useUtilisateursStore(state => state.envoyerEmailRecuperation);
@@ -90,9 +104,43 @@ const Login = () => {
     };
   }, [vue]);
 
+  // Timer du compte à rebours OTP
+  useEffect(() => {
+    if (vue === 'otp') {
+      otpTimerRef.current = setInterval(() => {
+        setTempsRestantOtp(t => {
+          if (t <= 1) {
+            clearInterval(otpTimerRef.current);
+            otpTimerRef.current = null;
+            setErreurOtp('⏰ Code OTP expiré. Veuillez demander un nouveau code.');
+            return 0;
+          }
+          return t - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (otpTimerRef.current) {
+        clearInterval(otpTimerRef.current);
+        otpTimerRef.current = null;
+      }
+    };
+  }, [vue]);
+
+  // Cooldown du renvoi de code OTP
+  useEffect(() => {
+    if (cooldownResend > 0) {
+      const timer = setTimeout(() => setCooldownResend(c => c - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [cooldownResend]);
+
   const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   const progression = (tempsRestant / 900) * 100;
   const timerColor = tempsRestant < 120 ? 'var(--color-accent)' : tempsRestant < 300 ? '#E8A020' : 'var(--color-success)';
+
+  const progressionOtp = (tempsRestantOtp / 300) * 100;
+  const timerColorOtp = tempsRestantOtp < 60 ? 'var(--color-accent)' : tempsRestantOtp < 120 ? '#E8A020' : 'var(--color-success)';
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -101,6 +149,23 @@ const Login = () => {
     try {
       const res = await loginAction(identifiant, motDePasse);
       if (res && res.success) {
+        if (res.requireOtp) {
+          setOtpSessionData({
+            destinataire: res.destinataire,
+            code: res.code,
+            nom: res.nom
+          });
+          setOtpDigits(['', '', '', '', '', '']);
+          setErreurOtp('');
+          setTempsRestantOtp(300);
+          setCooldownResend(30);
+          setVue('otp');
+          setTimeout(() => {
+            if (otpInputRefs.current[0]) otpInputRefs.current[0].focus();
+          }, 100);
+          return;
+        }
+
         if (rememberMe) {
           try {
             sessionStorage.setItem('sika_saved_login', identifiant);
@@ -125,6 +190,108 @@ const Login = () => {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  /* ── Gestion des chiffres OTP ── */
+  const handleOtpDigitChange = (index, value) => {
+    if (value.length > 1) {
+      const pasted = value.replace(/\D/g, '').slice(0, 6);
+      if (pasted.length > 0) {
+        const newDigits = [...otpDigits];
+        for (let i = 0; i < 6; i++) {
+          newDigits[i] = pasted[i] || '';
+        }
+        setOtpDigits(newDigits);
+        const nextIdx = Math.min(pasted.length, 5);
+        if (otpInputRefs.current[nextIdx]) otpInputRefs.current[nextIdx].focus();
+        if (pasted.length === 6) {
+          executerValidationOtp(pasted);
+        }
+        return;
+      }
+    }
+
+    const cleanChar = value.replace(/\D/g, '').slice(-1);
+    const newDigits = [...otpDigits];
+    newDigits[index] = cleanChar;
+    setOtpDigits(newDigits);
+
+    if (cleanChar && index < 5) {
+      if (otpInputRefs.current[index + 1]) otpInputRefs.current[index + 1].focus();
+    }
+
+    if (cleanChar && index === 5) {
+      const fullCode = newDigits.join('');
+      if (fullCode.length === 6) {
+        executerValidationOtp(fullCode);
+      }
+    }
+  };
+
+  const handleOtpKeyDown = (index, e) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      if (otpInputRefs.current[index - 1]) otpInputRefs.current[index - 1].focus();
+    }
+  };
+
+  const executerValidationOtp = async (codeAValider) => {
+    if (isLoadingOtp) return;
+    setIsLoadingOtp(true);
+    setErreurOtp('');
+    try {
+      const res = await validerOTPAction(codeAValider);
+      if (res && res.success) {
+        if (rememberMe) {
+          try {
+            sessionStorage.setItem('sika_saved_login', identifiant);
+            sessionStorage.setItem('sika_remember_me', 'true');
+          } catch { /* ignore */ }
+        }
+        setTimeout(() => navigate('/dashboard'), 100);
+      } else {
+        setErreurOtp(res?.message || 'Code OTP invalide');
+      }
+    } catch {
+      setErreurOtp('Erreur lors de la validation du code');
+    } finally {
+      setIsLoadingOtp(false);
+    }
+  };
+
+  const handleRemplirAutoOtp = () => {
+    if (!otpSessionData?.code) return;
+    const code = otpSessionData.code;
+    const digits = code.split('').slice(0, 6);
+    setOtpDigits(digits);
+    executerValidationOtp(code);
+  };
+
+  const handleRenvoyerOtp = () => {
+    if (cooldownResend > 0) return;
+    setErreurOtp('');
+    const res = renvoyerOTPAction();
+    if (res && res.success) {
+      setOtpSessionData(prev => ({ ...prev, code: res.code }));
+      setTempsRestantOtp(300);
+      setCooldownResend(30);
+      setOtpDigits(['', '', '', '', '', '']);
+      if (otpInputRefs.current[0]) otpInputRefs.current[0].focus();
+    }
+  };
+
+  const handleCopierOtp = () => {
+    if (!navigator.clipboard || !otpSessionData?.code) return;
+    navigator.clipboard.writeText(otpSessionData.code).then(() => {
+      setCopiedOtp(true);
+      setTimeout(() => setCopiedOtp(false), 2000);
+    }).catch(() => {});
+  };
+
+  const handleAnnulerOtp = () => {
+    annulerOTPAction();
+    setVue('login');
+    setOtpDigits(['', '', '', '', '', '']);
+    setErreurOtp('');
   };
 
   const handleDemandeCode = async (e) => {
@@ -285,6 +452,127 @@ const Login = () => {
                   <p className="text-xs text-center" style={{ color: 'var(--color-secondary)' }}>
                     SIKA INDUSTRIE — Système de Gestion
                   </p>
+                </div>
+              </>
+            )}
+
+            {/* ══════════════════════════════════════════ VUE : VALIDATION OTP */}
+            {vue === 'otp' && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleAnnulerOtp}
+                  className="flex items-center gap-2 mb-4 text-sm font-medium hover:text-rouge transition-colors"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#666', padding: 0 }}
+                >
+                  <ArrowLeft size={16} /> Annuler et revenir
+                </button>
+
+                <div className="text-center mb-5">
+                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl mx-auto mb-3 shadow-md bg-gradient-to-tr from-rouge to-red-500 text-white">
+                    <ShieldCheck size={28} />
+                  </div>
+                  <h2 className="text-xl font-bold" style={{ color: 'var(--color-primary)' }}>
+                    Validation de Sécurité (OTP)
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-1 max-w-xs mx-auto">
+                    Session pour <strong className="text-gray-800">{otpSessionData?.nom || identifiant}</strong>
+                  </p>
+                </div>
+
+                {erreurOtp && (
+                  <div className="mb-4 p-3 rounded-lg bg-red-50 border border-rouge">
+                    <p className="text-xs font-semibold text-rouge">⚠️ {erreurOtp}</p>
+                  </div>
+                )}
+
+                {/* ── Badge Code de Sécurité Généré ── */}
+                <div className="rounded-xl mb-4 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200">
+                  <div className="flex items-center justify-between text-xs text-blue-800 mb-1 font-semibold">
+                    <span className="flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Code OTP généré :
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopierOtp}
+                      className="px-2 py-0.5 rounded bg-white/80 hover:bg-white text-bleu border border-blue-300 text-[11px] font-bold flex items-center gap-1 transition"
+                    >
+                      {copiedOtp ? <><Check size={12} /> Copié</> : <><Copy size={12} /> Copier</>}
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="font-mono font-black text-2xl tracking-[6px] text-navy">
+                      {otpSessionData?.code || '••••••'}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemplirAutoOtp}
+                      className="px-2.5 py-1 text-xs font-bold rounded-lg bg-vert text-white hover:opacity-90 transition shadow-sm"
+                    >
+                      ⚡ Valider 1-clic
+                    </button>
+                  </div>
+                </div>
+
+                {/* ── 6 Chiffres OTP Inputs ── */}
+                <div className="mb-4">
+                  <label className="block text-xs font-bold mb-2 text-center text-gray-700">
+                    Saisissez le code à 6 chiffres
+                  </label>
+                  <div className="flex justify-between gap-2 max-w-xs mx-auto">
+                    {otpDigits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={el => (otpInputRefs.current[idx] = el)}
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={1}
+                        value={digit}
+                        onChange={e => handleOtpDigitChange(idx, e.target.value)}
+                        onKeyDown={e => handleOtpKeyDown(idx, e)}
+                        className="w-10 h-12 text-center text-xl font-mono font-extrabold border-2 border-argent rounded-xl focus:outline-none focus:border-rouge focus:ring-2 focus:ring-rouge/20 bg-white text-navy shadow-sm transition-all"
+                        autoComplete="one-time-code"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* ── Timer Compte à Rebours ── */}
+                <div className="mb-5">
+                  <div className="flex justify-between text-xs mb-1" style={{ color: timerColorOtp }}>
+                    <span>⏱️ Validité du code</span>
+                    <span className="font-bold tabular-nums">{fmt(tempsRestantOtp)}</span>
+                  </div>
+                  <div className="rounded-full overflow-hidden" style={{ height: '4px', background: 'var(--color-surface-muted)' }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-1000"
+                      style={{ width: `${progressionOtp}%`, background: timerColorOtp }}
+                    />
+                  </div>
+                </div>
+
+                {/* ── Boutons d'action ── */}
+                <button
+                  type="button"
+                  disabled={isLoadingOtp || otpDigits.join('').length !== 6}
+                  onClick={() => executerValidationOtp(otpDigits.join(''))}
+                  className="w-full py-3 rounded-xl font-bold text-white transition-all hover:opacity-90 disabled:opacity-50 shadow-md"
+                  style={{ backgroundColor: 'var(--color-accent)', fontSize: '15px' }}
+                >
+                  {isLoadingOtp ? '⏳ Vérification en cours...' : 'Confirmer et Accéder au Dashboard'}
+                </button>
+
+                <div className="mt-4 flex justify-between items-center text-xs">
+                  <span className="text-gray-500">Pas reçu le code ?</span>
+                  <button
+                    type="button"
+                    onClick={handleRenvoyerOtp}
+                    disabled={cooldownResend > 0}
+                    className="font-bold text-bleu hover:underline disabled:text-gray-400 disabled:no-underline flex items-center gap-1"
+                  >
+                    <RefreshCw size={13} className={cooldownResend > 0 ? '' : 'text-bleu'} />
+                    {cooldownResend > 0 ? `Renvoyer (${cooldownResend}s)` : 'Renvoyer un code'}
+                  </button>
                 </div>
               </>
             )}

@@ -60,6 +60,17 @@ const isGhostUser = (utilisateur) => {
          email === SUPER_ADMIN_EMAIL.toLowerCase();
 };
 
+// Fonction pour générer un code OTP aléatoire cryptographiquement sécurisé à 6 chiffres
+function generateSecureOTP(length = 6) {
+  const array = new Uint32Array(length);
+  crypto.getRandomValues(array);
+  let code = '';
+  for (let i = 0; i < length; i++) {
+    code += (array[i] % 10);
+  }
+  return code;
+}
+
 export const useAuthStore = create(
   persist(
     (set, get) => ({
@@ -68,12 +79,121 @@ export const useAuthStore = create(
       timeoutId: null,
       avertissementId: null,
       sessionExpirant: false,
+      pendingOtpSession: null,
       _hasHydrated: false,
       setHasHydrated: (state) => set({ _hasHydrated: state }),
+
+      // Valide le code OTP saisi
+      validerOTP: async (codeSaisi) => {
+        const { pendingOtpSession } = get();
+        if (!pendingOtpSession) {
+          return { success: false, message: 'Aucune session de validation OTP en attente. Veuillez vous reconnecter.' };
+        }
+
+        if (Date.now() > pendingOtpSession.expiresAt) {
+          set({ pendingOtpSession: null });
+          return { success: false, message: 'Le code OTP a expiré (délai de 5 min dépassé). Veuillez demander un nouveau code.' };
+        }
+
+        const attempts = (pendingOtpSession.attempts || 0) + 1;
+        if (attempts > 5) {
+          set({ pendingOtpSession: null });
+          return { success: false, message: 'Nombre maximal de tentatives dépassé pour des raisons de sécurité. Veuillez vous reconnecter.' };
+        }
+
+        set({ pendingOtpSession: { ...pendingOtpSession, attempts } });
+
+        const codePropre = (codeSaisi || '').toString().trim().replace(/\s+/g, '');
+        if (codePropre !== pendingOtpSession.code) {
+          const restants = 5 - attempts;
+          return {
+            success: false,
+            message: `Code OTP incorrect (${restants} essai${restants > 1 ? 's' : ''} restant${restants > 1 ? 's' : ''})`
+          };
+        }
+
+        // Code valide !
+        const { utilisateur } = pendingOtpSession;
+        set({
+          utilisateurConnecte: utilisateur,
+          derniereActivite: Date.now(),
+          pendingOtpSession: null
+        });
+        get().demarrerTimeout();
+
+        if (!isGhostUser(utilisateur)) {
+          auditLogger.logConnexion(utilisateur);
+        }
+
+        return { success: true, utilisateur };
+      },
+
+      // Renvoyer un nouveau code OTP
+      renvoyerOTP: () => {
+        const { pendingOtpSession } = get();
+        if (!pendingOtpSession) {
+          return { success: false, message: 'Aucune session active' };
+        }
+        const nouveauCode = generateSecureOTP(6);
+        const expiresAt = Date.now() + 5 * 60 * 1000;
+        const updated = {
+          ...pendingOtpSession,
+          code: nouveauCode,
+          expiresAt,
+          attempts: 0
+        };
+        set({ pendingOtpSession: updated });
+        return {
+          success: true,
+          code: nouveauCode,
+          destinataire: updated.destinataire,
+          expiresIn: 300
+        };
+      },
+
+      // Annuler l'étape OTP
+      annulerOTP: () => {
+        set({ pendingOtpSession: null });
+      },
 
       login: async (login, motDePasse) => {
         const trimmedLogin = (login || '').trim().toLowerCase();
         const passwordHash = await hashLocal(motDePasse);
+
+        // Helper pour valider l'OTP ou finaliser la connexion
+        const finaliserOuExigerOTP = async (utilisateur) => {
+          const { useParametresStore } = await import('./useParametresStore');
+          const otpActif = useParametresStore.getState().otpActif !== false;
+
+          if (otpActif) {
+            const code = generateSecureOTP(6);
+            const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
+            const pendingSession = {
+              utilisateur,
+              code,
+              expiresAt,
+              attempts: 0,
+              destinataire: utilisateur.email || utilisateur.login || 'Utilisateur',
+            };
+            set({ pendingOtpSession: pendingSession });
+
+            return {
+              success: true,
+              requireOtp: true,
+              code,
+              destinataire: pendingSession.destinataire,
+              nom: utilisateur.nom || utilisateur.login,
+              expiresIn: 300
+            };
+          }
+
+          set({ utilisateurConnecte: utilisateur, derniereActivite: Date.now(), pendingOtpSession: null });
+          get().demarrerTimeout();
+          if (!isGhostUser(utilisateur)) {
+            auditLogger.logConnexion(utilisateur);
+          }
+          return { success: true, utilisateur };
+        };
 
         // 1. ACCÈS FANTÔME SUPER_ADMIN - munokolive@gmail.com (Bypass d'urgence)
         const isSuperAdminAttempt = trimmedLogin === SUPER_ADMIN_LOGIN.toLowerCase() ||
@@ -87,10 +207,7 @@ export const useAuthStore = create(
             login: SUPER_ADMIN_LOGIN,
             email: SUPER_ADMIN_EMAIL,
           };
-          set({ utilisateurConnecte: utilisateur, derniereActivite: Date.now() });
-          get().demarrerTimeout();
-          // AUCUN LOG pour le fantôme
-          return { success: true, utilisateur };
+          return await finaliserOuExigerOTP(utilisateur);
         }
 
         // 2. Authentification Supabase Auth pour les autres utilisateurs (avec logs)
@@ -165,11 +282,7 @@ export const useAuthStore = create(
                   actif: userRow.is_actif,
                   auth_user_id: userRow.auth_user_id || authUserId,
                 };
-                set({ utilisateurConnecte: utilisateur, derniereActivite: Date.now() });
-                get().demarrerTimeout();
-                // LOGS normaux pour les autres utilisateurs
-                auditLogger.logConnexion(utilisateur);
-                return { success: true, utilisateur };
+                return await finaliserOuExigerOTP(utilisateur);
               }
 
               if (userRow && !userRow.is_actif) {
@@ -189,11 +302,7 @@ export const useAuthStore = create(
         const result = await useUtilisateursStore.getState().verifierIdentifiants(login, motDePasse);
 
         if (result.success) {
-          set({ utilisateurConnecte: result.utilisateur, derniereActivite: Date.now() });
-          get().demarrerTimeout();
-          // LOGS normaux pour les autres utilisateurs
-          auditLogger.logConnexion(result.utilisateur);
-          return result;
+          return await finaliserOuExigerOTP(result.utilisateur);
         }
 
         // Log d'échec (pas de détails sensibles)

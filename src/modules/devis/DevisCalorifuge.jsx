@@ -9,6 +9,7 @@ import { formatDateLong, formatFCFA, safeParseFloat, generateSecureId } from '..
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useDuplicatePrevention } from '../../hooks/useDuplicatePrevention'
+import DesignationInput from '../../components/DesignationInput'
 
 const DESIGNATIONS_PREDEFINES = [
   'CONDUITE HUILE ROUGE',
@@ -623,39 +624,11 @@ export default function DevisCalorifuge() {
                   return (
                     <tr key={ligne.id} className="hover:bg-rougeClair transition-colors">
                       <td className="border border-argent px-3 py-3">
-                        <div className="relative flex flex-col gap-2">
-                          <input
-                            type="text"
-                            value={ligne.designation}
-                            onChange={(e) => {
-                              modifierLigne(ligne.id, 'designation', e.target.value)
-                              setDesignationSearch(prev => ({ ...prev, [ligne.id]: e.target.value }))
-                              setShowDesignationSuggestions(prev => ({ ...prev, [ligne.id]: true }))
-                            }}
-                            onFocus={() => setShowDesignationSuggestions(prev => ({ ...prev, [ligne.id]: true }))}
-                            placeholder="Saisir ou sélectionner la désignation..."
-                            className="w-full px-2 py-1.5 border border-argent rounded focus:outline-none focus:ring-1 focus:ring-rouge font-medium"
-                          />
-                          {showDesignationSuggestions[ligne.id] && suggestions.length > 0 && (
-                            <>
-                              <div 
-                                className="fixed inset-0 z-10" 
-                                onClick={() => setShowDesignationSuggestions(prev => ({ ...prev, [ligne.id]: false }))}
-                              />
-                              <div className="absolute z-20 w-full mt-1 bg-surface border border-rouge rounded shadow-lg max-h-48 overflow-y-auto">
-                                {suggestions.map((designation, i) => (
-                                  <button
-                                    key={i}
-                                    onClick={() => selectionnerDesignation(ligne.id, designation)}
-                                    className="w-full px-3 py-2 text-left hover:bg-rougeClair transition-colors border-b border-argent last:border-b-0 text-sm"
-                                  >
-                                    {designation}
-                                  </button>
-                                ))}
-                              </div>
-                            </>
-                          )}
-                        </div>
+                        <DesignationInput
+                          value={ligne.designation}
+                          onChange={(val) => modifierLigne(ligne.id, 'designation', val)}
+                          placeholder="Saisir ou sélectionner la désignation..."
+                        />
                       </td>
                       <td className="border border-argent px-2 py-2">
                         <input

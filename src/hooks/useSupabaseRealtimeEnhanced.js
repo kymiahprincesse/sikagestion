@@ -97,7 +97,7 @@ export function useSupabaseRealtimeEnhanced(tablesToSubscribe = []) {
         return {
           id: row.id, numero: row.numero, clientId: row.client_id, clientNom: row.client_nom,
           devisId: row.devis_id, objet: row.objet,
-          montantHT: parseFloat(row.montant_ht || 0), montantTVA: parseFloat(row.montant_tva || 0),
+          montantHT: parseFloat(row.montant_ht || 0), montantTVA: parseFloat(row.montant_tva || row.tva || 0),
           montantTTC: parseFloat(row.montant_ttc || 0), montantPaye: parseFloat(row.montant_paye || 0),
           dateDepot: row.date_depot, dateEcheance: row.date_echeance, datePayement: row.date_payement,
           delaiReglement: row.delai_reglement, statut: row.statut, notes: row.notes, dateCreation: row.date_creation
@@ -106,7 +106,7 @@ export function useSupabaseRealtimeEnhanced(tablesToSubscribe = []) {
         return {
           id: row.id, numero: row.numero, clientId: row.client_id, clientNom: row.client_nom,
           typeDevis: row.type_devis, objet: row.objet,
-          montantHT: parseFloat(row.montant_ht || 0), montantTVA: parseFloat(row.montant_tva || 0),
+          montantHT: parseFloat(row.montant_ht || 0), montantTVA: parseFloat(row.montant_tva || row.tva || 0),
           montantTTC: parseFloat(row.montant_ttc || 0), montantTotal: parseFloat(row.montant_total || 0),
           dateDevis: row.date_devis, dateValidation: row.date_validation,
           dateAnnulation: row.date_annulation, dateTransformation: row.date_transformation,
