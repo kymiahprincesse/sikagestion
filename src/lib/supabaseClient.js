@@ -13,10 +13,26 @@ if (!supabaseUrl || (!supabaseAnonKey && !supabaseServiceRole)) {
 // The service_role key MUST NOT be exposed to client-side code — it is only for server-side scripts.
 const useKey = supabaseAnonKey
 
+// Verrou séquentiel en mémoire sans AbortSignal (évite "AbortError: signal is aborted without reason" de navigator.locks)
+const memoryLocks = new Map()
+const safeAuthLock = async (name, _acquireTimeout, fn) => {
+  const prev = memoryLocks.get(name) || Promise.resolve()
+  const next = prev.catch(() => {}).then(() => fn())
+  memoryLocks.set(name, next)
+  try {
+    return await next
+  } finally {
+    if (memoryLocks.get(name) === next) {
+      memoryLocks.delete(name)
+    }
+  }
+}
+
 export const supabase = createClient(supabaseUrl, useKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
+    lock: safeAuthLock,
   },
   realtime: {
     params: {
@@ -40,23 +56,27 @@ export const checkConnection = async () => {
   if (!supabaseUrl || (!supabaseAnonKey && !supabaseServiceRole)) {
     return { connected: false, error: 'Variables VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ou VITE_SUPABASE_SERVICE_ROLE non configurées', timestamp: new Date().toISOString() }
   }
+  const controller = new AbortController()
+  const timeout = setTimeout(
+    () => controller.abort(new DOMException('Délai dépassé (timeout 8s)', 'TimeoutError')),
+    8000
+  )
   try {
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 8000)
-
     // Requête légère et fiable via le client Supabase (HEAD count sur clients)
     const { error } = await supabase
       .from('clients')
       .select('*', { count: 'exact', head: true })
       .abortSignal(controller.signal)
 
-    clearTimeout(timeout)
     if (error) throw error
     return { connected: true, timestamp: new Date().toISOString() }
   } catch (error) {
-    const msg = error?.name === 'AbortError' ? 'Délai dépassé (timeout)' : (error?.message || 'Erreur réseau ou configuration Supabase invalide')
+    const isTimeout = error?.name === 'AbortError' || error?.name === 'TimeoutError'
+    const msg = isTimeout ? 'Délai dépassé (timeout)' : (error?.message || 'Erreur réseau ou configuration Supabase invalide')
     logger.error('Erreur connexion Supabase:', msg)
     return { connected: false, error: msg, timestamp: new Date().toISOString() }
+  } finally {
+    clearTimeout(timeout)
   }
 }
 
