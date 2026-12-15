@@ -12,6 +12,7 @@ import { useEncaissementsStore } from '../store/useEncaissementsStore'
 import { useUtilisateursStore } from '../store/useUtilisateursStore'
 import { useNotificationsStore } from '../store/useNotificationsStore'
 import { useJournalStore } from '../store/useJournalStore'
+import { useDesignationsStore } from '../store/useDesignationsStore'
 
 import { offlineQueue } from '../services/offlineQueue'
 import { logger } from '../utils/logger'
@@ -60,7 +61,7 @@ export default function DataLoader() {
           supabase.from('ressources_hebdo').select('*').order('id'),
           supabase.from('encaissements').select('*').order('id'),
           supabase.from('utilisateurs').select('*').order('id'),
-          supabase.from('lignes_devis').select('*').order('ordre'),
+          supabase.from('lignes_devis').select('*').order('id'),
           supabase.from('ecritures_journal').select('*').order('date', { ascending: false }),
         ])
         
@@ -120,43 +121,47 @@ export default function DataLoader() {
               if (!lignesMap[l.devis_id]) lignesMap[l.devis_id] = [];
               lignesMap[l.devis_id].push({
                 id: l.id,
-                designation: l.designation || '',
+                designation: l.designation || l.description || '',
                 unite: l.unite || '',
                 ml: parseFloat(l.ml || 0),
                 pt: parseFloat(l.pt || 0),
-                qte: parseFloat(l.quantite || 0),
-                pu: parseFloat(l.pu || 0),
-                montant: parseFloat(l.montant || 0),
+                qte: parseFloat(l.quantite || l.qte || 0),
+                pu: parseFloat(l.prix_unitaire || l.pu || 0),
+                montant: parseFloat(l.montant_total || l.montant || 0),
                 ordre: l.ordre || 0,
               });
             });
           }
-          const devis = devisRes.data.map(d => ({
-            id: d.id,
-            numero: d.numero,
-            clientId: d.client_id,
-            clientNom: d.client_nom,
-            typeDevis: d.type_devis,
-            type: d.type_devis,
-            objet: d.objet,
-            montantHT: parseFloat(d.montant_ht || 0),
-            montantTVA: parseFloat(d.montant_tva || 0),
-            montantTTC: parseFloat(d.montant_ttc || 0),
-            ttc: parseFloat(d.montant_ttc || 0),
-            montantTotal: parseFloat(d.montant_total || 0),
-            date: d.date_devis,
-            dateDevis: d.date_devis,
-            dateValidation: d.date_validation,
-            dateAnnulation: d.date_annulation,
-            dateTransformation: d.date_transformation,
-            statut: d.statut,
-            notes: d.notes,
-            dateCreation: d.date_creation,
-            lignes: (useDevisStore.getState().devis.find(ld => ld.id === d.id)?.lignes?.length > 0) 
-              ? useDevisStore.getState().devis.find(ld => ld.id === d.id).lignes 
-              : (lignesMap[d.id] || [])
-          }))
+          const devis = devisRes.data.map(d => {
+            const devisExistant = useDevisStore.getState().devis.find(ld => ld.id === d.id || ld.numero === d.numero);
+            const lignesExistantes = devisExistant?.lignes?.length > 0 ? devisExistant.lignes : null;
+            const lignesChargees = lignesMap[d.id] || [];
+            return {
+              id: d.id,
+              numero: d.numero,
+              clientId: d.client_id,
+              clientNom: d.client_nom,
+              typeDevis: d.type_devis,
+              type: d.type_devis,
+              objet: d.objet,
+              montantHT: parseFloat(d.montant_ht || 0),
+              montantTVA: parseFloat(d.montant_tva || d.tva || 0),
+              montantTTC: parseFloat(d.montant_ttc || 0),
+              ttc: parseFloat(d.montant_ttc || 0),
+              montantTotal: parseFloat(d.montant_total || 0),
+              date: d.date_devis,
+              dateDevis: d.date_devis,
+              dateValidation: d.date_validation,
+              dateAnnulation: d.date_annulation,
+              dateTransformation: d.date_transformation,
+              statut: d.statut,
+              notes: d.notes,
+              dateCreation: d.date_creation,
+              lignes: lignesChargees.length > 0 ? lignesChargees : (lignesExistantes || [])
+            };
+          })
           setDevis(devis)
+          useDesignationsStore.getState().synchroniserDepuisDevis(devis)
         }
         
         // APPELS D'OFFRES
