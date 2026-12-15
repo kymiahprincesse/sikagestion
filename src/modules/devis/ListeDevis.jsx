@@ -6,7 +6,7 @@ import { useFacturesStore } from '../../store/useFacturesStore'
 import { useAuditStore } from '../../store/useAuditStore'
 import { useClientsStore } from '../../store/useClientsStore'
 import { useNotificationsStore } from '../../store/useNotificationsStore'
-import { formatDate, formatFCFA } from '../../utils/format'
+import { formatDate, formatFCFA, formatNumberPoints } from '../../utils/format'
 import { isDevisEnAttente, isDevisVisibleDansListe, normalizeDevisStatut, detecterTypeDevis } from '../../utils/devisStatus'
 import { useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel, getFilteredRowModel, flexRender } from '@tanstack/react-table'
 import * as XLSX from 'xlsx'
@@ -93,9 +93,10 @@ export default function ListeDevis() {
       const typeDevis = d.typeDevis || d.type || detecterTypeDevis(d)
       const statutNormalise = normalizeDevisStatut(d.statut)
       // Normaliser les montants (certains devis utilisent ttc, d'autres montantTTC)
-      const ttc = d.ttc || d.montantTTC || d.montantTotal || 0
       const montantHT = d.montantHT || d.montantHt || 0
       const montantTVA = d.montantTVA || d.montantTva || d.tva || 0
+      const ttc = d.ttc || d.montantTTC || d.montantTotal || montantHT || 0
+      const designationResume = d.objet || d.lignes?.[0]?.designation || ''
       // Assurer qu'on a toujours un ID valide
       const id = d.id || d.id_devis || d.devis_id || `temp-${Date.now()}-${Math.random()}`
       return {
@@ -107,6 +108,7 @@ export default function ListeDevis() {
         montantHT,
         montantTVA,
         montantTTC: ttc,
+        designationResume,
         clientNom: client?.nom || 'Client inconnu',
         etabliPar: d.etabliPar || 'Utilisateur'
       }
@@ -122,7 +124,9 @@ export default function ListeDevis() {
       const matchRecherche = !recherche || 
         d.numero?.toLowerCase().includes(recherche.toLowerCase()) ||
         d.clientNom?.toLowerCase().includes(recherche.toLowerCase()) ||
-        d.objet?.toLowerCase().includes(recherche.toLowerCase())
+        d.objet?.toLowerCase().includes(recherche.toLowerCase()) ||
+        d.designationResume?.toLowerCase().includes(recherche.toLowerCase()) ||
+        d.lignes?.some(l => l.designation?.toLowerCase().includes(recherche.toLowerCase()))
       
       const matchType = !filtreType || d.typeDevis === filtreType
       const matchStatut = !filtreStatut || d.statut === filtreStatut || (filtreStatut === 'EN_ATTENTE' && isDevisEnAttente(d.statut))
@@ -561,6 +565,30 @@ export default function ListeDevis() {
       cell: info => <span className="text-navy">{info.getValue()}</span>
     },
     {
+      accessorKey: 'designationResume',
+      header: 'Désignation / Objet',
+      cell: ({ row }) => {
+        const d = row.original
+        const lignes = d.lignes || []
+        const titre = d.objet || lignes[0]?.designation || '—'
+        const detailsLignes = lignes
+          .slice(0, 2)
+          .map(l => `${l.designation || ''}${l.pu ? ` (${formatNumberPoints(l.pu)})` : ''}`)
+          .filter(Boolean)
+          .join(' · ')
+        return (
+          <div className="max-w-[260px]" title={lignes.map(l => `${l.designation} (Qté: ${l.qte || l.quantite || 1}, PU: ${formatNumberPoints(l.pu || l.prixUnitaire || 0)})`).join('\n') || titre}>
+            <div className="text-navy font-medium truncate">{titre}</div>
+            {lignes.length > 0 && (
+              <div className="text-xs text-gray-500 truncate">
+                {lignes.length} ligne{lignes.length > 1 ? 's' : ''} : {detailsLignes}
+              </div>
+            )}
+          </div>
+        )
+      }
+    },
+    {
       accessorKey: 'typeDevis',
       header: 'Type',
       cell: info => {
@@ -660,8 +688,8 @@ export default function ListeDevis() {
             🖨️
           </button>
 {row.original.statut !== 'ACCEPTE' && row.original.statut !== 'FACTURE' && (
-  <button onClick={() => setShowSignaturePad(row.original.id)} className="px-2 py-1 bg-green-500 text-white rounded hover:bg-opacity-90 text-xs" title="Faire Signer le Devis">
-    âœ ï¸ 
+  <button onClick={() => setShowSignaturePad(row.original.id)} className="px-2 py-1 bg-green-600 text-white rounded hover:bg-opacity-90 text-xs font-semibold shadow-xs" title="Faire Signer le Devis">
+    ✍️
   </button>
 )}
 {row.original.statut !== 'FACTURE' && (
@@ -968,8 +996,8 @@ export default function ListeDevis() {
                                           🖨️
                                         </button>
 {d.statut !== 'ACCEPTE' && d.statut !== 'FACTURE' && (
-  <button onClick={() => setShowSignaturePad(d.id)} className="px-2 py-1 bg-green-500 text-white rounded hover:bg-opacity-90 text-xs" title="Faire Signer le Devis">
-    âœ ï¸ 
+  <button onClick={() => setShowSignaturePad(d.id)} className="px-2 py-1 bg-green-600 text-white rounded hover:bg-opacity-90 text-xs font-semibold shadow-xs" title="Faire Signer le Devis">
+    ✍️
   </button>
 )}
 {d.statut !== 'FACTURE' && (
@@ -1254,8 +1282,8 @@ export default function ListeDevis() {
                             <th className="px-3 py-2 text-left">Désignation</th>
                             <th className="px-3 py-2 text-center w-10">U</th>
                             <th className="px-3 py-2 text-center w-14">Qté</th>
-                            <th className="px-3 py-2 text-right w-28">P.U. (FCFA)</th>
-                            <th className="px-3 py-2 text-right w-32">Montant (FCFA)</th>
+                            <th className="px-3 py-2 text-right w-28">P.U.</th>
+                            <th className="px-3 py-2 text-right w-32">Montant</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1267,17 +1295,17 @@ export default function ListeDevis() {
                               <tr key={idx} className={idx % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                                 <td className="px-3 py-2 text-center text-gray-500">{idx + 1}</td>
                                 <td className="px-3 py-2">
-                                  <span className="font-medium">{ligne.designation || '—'}</span>
+                                  <span className="font-medium">{ligne.designation || '-'}</span>
                                   {ligne.ml ? <span className="text-xs text-blue-500 ml-1 font-semibold">· ML: {ligne.ml}</span> : null}
                                   {ligne.pt ? <span className="text-xs text-blue-500 ml-1 font-semibold">· PT: {ligne.pt}</span> : null}
                                   {ligne.epaisseur ? <span className="text-xs text-blue-500 ml-1">· Ép. {ligne.epaisseur}mm</span> : null}
                                   {ligne.typeTole ? <span className="text-xs text-blue-500 ml-1">· {ligne.typeTole}</span> : null}
                                   {ligne.typeTuyau ? <span className="text-xs text-blue-500 ml-1">· {ligne.typeTuyau}</span> : null}
                                 </td>
-                                <td className="px-3 py-2 text-center text-gray-600">{ligne.unite || '—'}</td>
+                                <td className="px-3 py-2 text-center text-gray-600">{ligne.unite || '-'}</td>
                                 <td className="px-3 py-2 text-center font-bold" style={{ color: 'var(--color-primary)' }}>{qte}</td>
-                                <td className="px-3 py-2 text-right">{formatFCFA(pu)}</td>
-                                <td className="px-3 py-2 text-right font-bold" style={{ color: 'var(--color-primary)' }}>{formatFCFA(montant)}</td>
+                                <td className="px-3 py-2 text-right">{formatNumberPoints(pu)}</td>
+                                <td className="px-3 py-2 text-right font-bold" style={{ color: 'var(--color-primary)' }}>{formatNumberPoints(montant)}</td>
                               </tr>
                             )
                           })}
@@ -1292,40 +1320,37 @@ export default function ListeDevis() {
               <div className="border rounded-lg overflow-hidden">
                 <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-white flex items-center justify-between" style={{ background: 'var(--color-primary)' }}>
                   <span>Récapitulatif financier</span>
-                  <span className="text-xs opacity-70 font-normal">Montants en Francs CFA (FCFA)</span>
+                  <span className="text-xs opacity-70 font-normal">Devise : FCFA</span>
                 </div>
                 <table className="w-full text-sm">
                   <tbody>
                     {devisSelectionne.montantBrut > 0 && devisSelectionne.remise > 0 && (<>
                       <tr className="border-b border-gray-100" style={{ background: '#f8f9ff' }}>
                         <td className="px-4 py-2 text-gray-500">📋 Sous-total des prestations (avant remise)</td>
-                        <td className="px-4 py-2 text-right font-semibold text-gray-700 w-44">{formatFCFA(devisSelectionne.montantBrut)}</td>
+                        <td className="px-4 py-2 text-right font-semibold text-gray-700 w-44">{formatNumberPoints(devisSelectionne.montantBrut)}</td>
                       </tr>
                       <tr className="border-b border-red-100" style={{ background: '#fff5f5' }}>
                         <td className="px-4 py-2 text-red-600">🏷️ Remise commerciale accordée</td>
-                        <td className="px-4 py-2 text-right font-semibold text-red-600 w-44">− {formatFCFA(devisSelectionne.remise)}</td>
+                        <td className="px-4 py-2 text-right font-semibold text-red-600 w-44">− {formatNumberPoints(devisSelectionne.remise)}</td>
                       </tr>
                     </>)}
                     <tr className="border-b border-blue-100" style={{ background: '#dce6f1' }}>
                       <td className="px-4 py-2 font-semibold" style={{ color: 'var(--color-primary)' }}>
                         💼 Montant Hors Taxes (HT)
-                        <span className="ml-2 text-xs font-normal text-gray-500">— base imposable</span>
                       </td>
-                      <td className="px-4 py-2 text-right font-bold w-44" style={{ color: 'var(--color-primary)' }}>{formatFCFA(devisSelectionne.montantHT)}</td>
+                      <td className="px-4 py-2 text-right font-bold w-44" style={{ color: 'var(--color-primary)' }}>{formatNumberPoints(devisSelectionne.montantHT)}</td>
                     </tr>
                     {devisSelectionne.montantTVA > 0 && (
                       <tr className="border-b border-rouge-100" style={{ background: '#fff8f0' }}>
                         <td className="px-4 py-2 text-rouge-700">
                           🧾 TVA appliquée (taux 18%)
-                          <span className="ml-2 text-xs font-normal text-gray-400">— taxe sur la valeur ajoutée</span>
                         </td>
-                        <td className="px-4 py-2 text-right font-bold text-rouge-700 w-44">{formatFCFA(devisSelectionne.montantTVA)}</td>
+                        <td className="px-4 py-2 text-right font-bold text-rouge-700 w-44">{formatNumberPoints(devisSelectionne.montantTVA)}</td>
                       </tr>
                     )}
                     <tr className="text-white" style={{ background: 'var(--color-primary)' }}>
                       <td className="px-4 py-3 font-bold text-base">
                         ✅ MONTANT TOTAL À PAYER (TTC)
-                        <div className="text-xs font-normal opacity-75 mt-0.5">Toutes taxes comprises — net à régler</div>
                       </td>
                       <td className="px-4 py-3 text-right font-bold text-lg w-44">{formatFCFA(devisSelectionne.montantTTC)}</td>
                     </tr>
