@@ -246,13 +246,8 @@ export default function Layout() {
                       {devisExpanded && (
                         <div className="ml-3 py-1 space-y-1">
                           {[
-                            { path: '/devis/calorifuge', label: 'Calorifuge', icon: '🔥' },
-                            { path: '/devis/pliage', label: 'Pliage', icon: '🔧' },
-                            { path: '/devis/reservoir', label: 'Réservoir', icon: '🛢️' },
-                            { path: '/devis/soudure', label: 'Soudure', icon: '⚡' },
-                            { path: '/devis/charpente', label: 'Charpente', icon: '🏗️' },
-                            { path: '/devis/tuyauterie', label: 'Tuyauterie', icon: '🔩' },
-                            { path: '/devis/chaudronnerie', label: 'Chaudronnerie', icon: '⚙️' },
+                            { path: '/devis/calorifuge', label: 'Modèle 1', icon: '🔥' },
+                            { path: '/devis/pliage', label: 'Modèle 2', icon: '🔧' },
                           ].map(item => (
                             <Link key={item.path} to={item.path} onClick={() => { if (window.innerWidth < 1024) setSidebarOpen(false); }} className={`flex items-center ${sidebarOpen ? 'gap-2 px-2' : 'justify-center'} py-1.5 rounded-md text-xs transition-all ${isActive(item.path) ? 'text-white font-medium bg-[var(--color-secondary)]' : 'text-gray-400 hover:text-white hover:translate-x-1'}`}>
                               <span>{item.icon}</span>
@@ -405,7 +400,7 @@ export default function Layout() {
             {/* Partie gauche - Menu mobile + Titre */}
             <div className={`flex items-center ${sidebarOpen ? 'gap-3' : ''}`}>
               <button
-                className="p-2 rounded-lg transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200"
+                className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-navy font-bold shadow-xs transition-all"
                 onClick={() => setSidebarOpen(o => !o)}
                 aria-label="Menu"
               >
@@ -455,8 +450,8 @@ export default function Layout() {
         </header>
 
         {/* BREADCRUMB + CONTENT */}
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
-          <div className="max-w-7xl mx-auto">
+        <div className="flex-1 min-w-0 w-full p-2 sm:p-3 lg:p-4 overflow-x-hidden">
+          <div className="w-full min-w-0">
             <Breadcrumb items={getBreadcrumbItems()} />
             <div key={location.pathname} className="animate-fade-in-up">
               <Outlet />

@@ -557,12 +557,16 @@ export default function ListeDevis() {
     {
       accessorKey: 'numero',
       header: 'N° Devis',
-      cell: info => <span className="font-bold text-navy">{info.getValue()}</span>
+      cell: info => <span className="font-bold text-navy text-xs whitespace-nowrap">{info.getValue()}</span>
     },
     {
       accessorKey: 'clientNom',
       header: 'Client',
-      cell: info => <span className="text-navy">{info.getValue()}</span>
+      cell: info => (
+        <div className="max-w-[130px] truncate text-navy text-xs font-medium" title={info.getValue()}>
+          {info.getValue()}
+        </div>
+      )
     },
     {
       accessorKey: 'designationResume',
@@ -577,10 +581,10 @@ export default function ListeDevis() {
           .filter(Boolean)
           .join(' · ')
         return (
-          <div className="max-w-[260px]" title={lignes.map(l => `${l.designation} (Qté: ${l.qte || l.quantite || 1}, PU: ${formatNumberPoints(l.pu || l.prixUnitaire || 0)})`).join('\n') || titre}>
-            <div className="text-navy font-medium truncate">{titre}</div>
+          <div className="min-w-[150px] max-w-[230px]" title={lignes.map(l => `${l.designation} (Qté: ${l.qte || l.quantite || 1}, PU: ${formatNumberPoints(l.pu || l.prixUnitaire || 0)})`).join('\n') || titre}>
+            <div className="text-navy text-xs font-medium truncate">{titre}</div>
             {lignes.length > 0 && (
-              <div className="text-xs text-gray-500 truncate">
+              <div className="text-[11px] text-gray-500 truncate">
                 {lignes.length} ligne{lignes.length > 1 ? 's' : ''} : {detailsLignes}
               </div>
             )}
@@ -594,7 +598,7 @@ export default function ListeDevis() {
       cell: info => {
         const value = info.getValue()
         return (
-          <span className={`px-2 py-1 rounded text-xs font-semibold ${value ? 'bg-bleu text-white' : 'bg-gray-300 text-gray-600'}`}>
+          <span className={`px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${value ? 'bg-bleu text-white' : 'bg-gray-300 text-gray-600'}`}>
             {value || 'Non défini'}
           </span>
         )
@@ -603,14 +607,14 @@ export default function ListeDevis() {
     {
       accessorKey: 'date',
       header: 'Date',
-      cell: info => <span className="text-navy">{formatDate(info.getValue())}</span>
+      cell: info => <span className="text-navy text-xs whitespace-nowrap">{formatDate(info.getValue())}</span>
     },
     {
       accessorKey: 'ttc',
       header: 'Montant TTC',
       cell: info => {
         const montant = info.getValue()
-        return <span className="font-bold text-rouge">{formatFCFA(montant || 0)}</span>
+        return <span className="font-bold text-rouge text-xs whitespace-nowrap">{formatFCFA(montant || 0)}</span>
       }
     },
     {
@@ -629,15 +633,15 @@ export default function ListeDevis() {
         const config = configs[statut] || { bg: 'bg-argent', text: 'text-gray-700', label: statut }
 
         return (
-          <div className="flex flex-col gap-1">
-            <span className={`${config.bg} ${config.text} px-3 py-1 rounded-full text-xs font-bold text-center`}>
+          <div className="flex flex-col gap-1 w-[108px]">
+            <span className={`${config.bg} ${config.text} px-2 py-0.5 rounded-full text-[11px] font-bold text-center whitespace-nowrap`}>
               {config.label}
             </span>
             {statut !== 'FACTURE' && (
               <select
                 value={statut}
                 onChange={(e) => handleChangerStatut(row, e.target.value)}
-                className="text-xs px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge bg-surface"
+                className="text-[11px] px-1 py-0.5 border border-argent rounded focus:outline-none focus:border-rouge bg-surface"
               >
                 <option value="BROUILLON">📝 Brouillon</option>
                 <option value="EN_ATTENTE">⏳ En attente</option>
@@ -652,13 +656,13 @@ export default function ListeDevis() {
     {
       accessorKey: 'etabliPar',
       header: 'Établi par',
-      cell: info => <span className="text-navy text-sm">{info.getValue()}</span>
+      cell: info => <span className="text-navy text-xs whitespace-nowrap">{info.getValue()}</span>
     },
     {
       id: 'actions',
       header: 'Actions',
       cell: ({ row }) => (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1 w-[112px]">
           <button
             onClick={() => handleVoir(row.original)}
             className="px-2 py-1 bg-bleu text-white rounded hover:bg-opacity-90 text-xs"
@@ -745,8 +749,8 @@ export default function ListeDevis() {
 
 
   return (
-    <div className="min-h-screen bg-navyClair p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-navyClair w-full min-w-0">
+      <div className="w-full min-w-0">
         
         <div className="bg-surface rounded-lg shadow-md p-4 mb-6 flex flex-wrap gap-3">
           <button
@@ -918,14 +922,14 @@ export default function ListeDevis() {
                         <div className="overflow-x-auto">
                           <table className="w-full text-sm border-collapse">
                             <thead>
-                              <tr className="bg-surfaceMuted text-navy font-bold border-b border-argent">
-                                <th className="px-4 py-2 text-left">N° Devis</th>
-                                <th className="px-4 py-2 text-left">Date</th>
-                                <th className="px-4 py-2 text-left">Objet</th>
-                                <th className="px-4 py-2 text-left">Montant TTC</th>
-                                <th className="px-4 py-2 text-left">Statut</th>
-                                <th className="px-4 py-2 text-left">Établi par</th>
-                                <th className="px-4 py-2 text-left">Actions</th>
+                              <tr className="bg-surfaceMuted text-navy font-bold border-b border-argent text-xs">
+                                <th className="px-2 py-2 text-left">N° Devis</th>
+                                <th className="px-2 py-2 text-left">Date</th>
+                                <th className="px-2 py-2 text-left">Objet</th>
+                                <th className="px-2 py-2 text-left">Montant TTC</th>
+                                <th className="px-2 py-2 text-left">Statut</th>
+                                <th className="px-2 py-2 text-left">Établi par</th>
+                                <th className="px-2 py-2 text-left sticky right-0 z-10 bg-surfaceMuted shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)]">Actions</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -941,12 +945,12 @@ export default function ListeDevis() {
 
                                 return (
                                   <tr key={d.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
-                                    <td className="px-4 py-2 font-bold text-navy border-b border-argent">{d.numero}</td>
-                                    <td className="px-4 py-2 border-b border-argent whitespace-nowrap">{formatDate(d.date)}</td>
-                                    <td className="px-4 py-2 border-b border-argent max-w-[200px] truncate" title={d.objet}>{d.objet || '—'}</td>
-                                    <td className="px-4 py-2 font-bold text-rouge border-b border-argent whitespace-nowrap">{formatFCFA(d.ttc || 0)}</td>
-                                    <td className="px-4 py-2 border-b border-argent">
-                                      <div className="flex flex-col gap-1 max-w-[130px]">
+                                    <td className="px-2.5 py-2 font-bold text-navy border-b border-argent whitespace-nowrap">{d.numero}</td>
+                                    <td className="px-2.5 py-2 border-b border-argent whitespace-nowrap">{formatDate(d.date)}</td>
+                                    <td className="px-2.5 py-2 border-b border-argent max-w-[300px] truncate" title={d.objet}>{d.objet || '—'}</td>
+                                    <td className="px-2.5 py-2 font-bold text-rouge border-b border-argent whitespace-nowrap">{formatFCFA(d.ttc || 0)}</td>
+                                    <td className="px-2.5 py-2 border-b border-argent">
+                                      <div className="flex flex-col gap-1 max-w-[125px]">
                                         <span className={`${config.bg} ${config.text} px-2 py-0.5 rounded-full text-xs font-bold text-center`}>
                                           {config.label}
                                         </span>
@@ -964,9 +968,9 @@ export default function ListeDevis() {
                                         )}
                                       </div>
                                     </td>
-                                    <td className="px-4 py-2 border-b border-argent text-navy">{d.etabliPar || 'Utilisateur'}</td>
-                                    <td className="px-4 py-2 border-b border-argent">
-                                      <div className="flex gap-2 flex-wrap">
+                                    <td className="px-2 py-2 border-b border-argent text-navy text-xs whitespace-nowrap">{d.etabliPar || 'Utilisateur'}</td>
+                                    <td className={`px-2 py-2 border-b border-argent sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}`}>
+                                      <div className="flex gap-1 flex-wrap w-[112px]">
                                         <button
                                           onClick={() => handleVoir(d)}
                                           className="px-2 py-1 bg-bleu text-white rounded hover:bg-opacity-90 text-xs"
@@ -1049,19 +1053,19 @@ export default function ListeDevis() {
             )}
           </div>
         ) : (
-          <div className="bg-surface rounded-lg shadow-md overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="w-full min-w-0 bg-surface rounded-lg shadow-md overflow-hidden">
+            <div className="overflow-x-auto w-full">
               <table className="w-full border-collapse">
                 <thead>
                   {table.getHeaderGroups().map(headerGroup => (
-                    <tr key={headerGroup.id} className="bg-navy text-white">
+                    <tr key={headerGroup.id} className="bg-navy text-white text-xs">
                       {headerGroup.headers.map(header => (
                         <th
                           key={header.id}
-                          className="px-4 py-3 text-left font-bold cursor-pointer hover:bg-opacity-90"
+                          className={`px-2 py-2.5 text-left font-bold cursor-pointer hover:bg-opacity-90 whitespace-nowrap ${header.column.id === 'actions' ? 'sticky right-0 z-10 bg-navy shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.2)]' : ''}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1">
                             {flexRender(header.column.columnDef.header, header.getContext())}
                             {header.column.getIsSorted() && (
                               <span>{header.column.getIsSorted() === 'asc' ? '↑' : '↓'}</span>
@@ -1079,7 +1083,10 @@ export default function ListeDevis() {
                       className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}
                     >
                       {row.getVisibleCells().map(cell => (
-                        <td key={cell.id} className="px-4 py-3 border-b border-argent">
+                        <td
+                          key={cell.id}
+                          className={`px-2 py-2 border-b border-argent ${cell.column.id === 'actions' ? `sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}` : ''}`}
+                        >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}

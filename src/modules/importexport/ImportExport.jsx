@@ -445,8 +445,8 @@ const ImportExport = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen bg-background w-full min-w-0">
+      <div className="w-full min-w-0">
         <div className="mb-6">
           <h1 className="text-3xl font-bold" style={{ color: COLORS.navy }}>
             Import / Export

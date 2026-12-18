@@ -407,20 +407,20 @@ export default function SuiviAO() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-navy text-white">
-                <tr>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">DATE DU DEVIS</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">N° DEVIS</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">CLIENT</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">REFERANCE AO</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">SECTEUR D'ACTIVITE</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">PRESTATION SOUHAITEE</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">DESIGNATIONS</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">RECEPTION AO</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">DATE DE VISITE</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">DATE DE REPONSE</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">MONTANT RETENUE</th>
-                  <th className="px-4 py-3 text-left text-sm font-semibold">STATUT AO</th>
-                  <th className="px-4 py-3 text-center text-sm font-semibold">ACTIONS</th>
+                <tr className="text-xs">
+                  <th className="px-2 py-2.5 text-left font-semibold">DATE DEVIS</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">N° DEVIS</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">CLIENT</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">RÉF. AO</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">SECTEUR</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">PRESTATION</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">DÉSIGNATIONS</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">RÉCEPTION</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">VISITE</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">RÉPONSE</th>
+                  <th className="px-2 py-2.5 text-right font-semibold">MONTANT</th>
+                  <th className="px-2 py-2.5 text-left font-semibold">STATUT</th>
+                  <th className="px-2 py-2.5 text-center font-semibold sticky right-0 z-10 bg-navy shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.2)]">ACTIONS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-argent">
@@ -433,22 +433,22 @@ export default function SuiviAO() {
                 ) : (
                   aoFiltres.map((ao) => (
                     <tr key={ao.id} className={getRowClass(ao)}>
-                      <td className="px-4 py-3 text-sm">{ao.dateDevis}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-bleu">{ao.numeroDevis}</td>
-                      <td className="px-4 py-3 text-sm">{ao.client}</td>
-                      <td className="px-4 py-3 text-sm">{ao.referenceAO}</td>
-                      <td className="px-4 py-3 text-sm">{ao.secteurActivite}</td>
-                      <td className="px-4 py-3 text-sm">{ao.prestationSouhaitee}</td>
-                      <td className="px-4 py-3 text-sm">{ao.designations}</td>
-                      <td className="px-4 py-3 text-sm">{ao.receptionAO}</td>
-                      <td className="px-4 py-3 text-sm">{ao.dateVisiteChantier || '-'}</td>
-                      <td className="px-4 py-3 text-sm font-medium">{ao.dateReponseAO}</td>
-                      <td className="px-4 py-3 text-sm font-medium text-right">
+                      <td className="px-2 py-2 text-xs whitespace-nowrap">{ao.dateDevis}</td>
+                      <td className="px-2 py-2 text-xs font-medium text-bleu whitespace-nowrap">{ao.numeroDevis}</td>
+                      <td className="px-2 py-2 text-xs">{ao.client}</td>
+                      <td className="px-2 py-2 text-xs">{ao.referenceAO}</td>
+                      <td className="px-2 py-2 text-xs">{ao.secteurActivite}</td>
+                      <td className="px-2 py-2 text-xs">{ao.prestationSouhaitee}</td>
+                      <td className="px-2 py-2 text-xs max-w-[180px] truncate" title={ao.designations}>{ao.designations}</td>
+                      <td className="px-2 py-2 text-xs whitespace-nowrap">{ao.receptionAO}</td>
+                      <td className="px-2 py-2 text-xs whitespace-nowrap">{ao.dateVisiteChantier || '-'}</td>
+                      <td className="px-2 py-2 text-xs font-medium whitespace-nowrap">{ao.dateReponseAO}</td>
+                      <td className="px-2 py-2 text-xs font-medium text-right whitespace-nowrap">
                         {ao.montantRetenue ? `${ao.montantRetenue.toLocaleString()} FCFA` : '-'}
                       </td>
-                      <td className="px-4 py-3 text-sm">{getStatutBadge(ao.statut)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-center gap-2">
+                      <td className="px-2 py-2 text-xs">{getStatutBadge(ao.statut)}</td>
+                      <td className="px-2 py-2 sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)]">
+                        <div className="flex flex-wrap items-center justify-center gap-1 w-[88px]">
                           <button
                             onClick={() => handleModifier(ao)}
                             className="text-bleu hover:text-blue-700 transition"

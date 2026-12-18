@@ -550,12 +550,12 @@ export default function Fournisseurs() {
           <table className="w-full">
             <thead style={{ backgroundColor: 'var(--color-primary)' }}>
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Fournisseur</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Type</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Contact</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Téléphone</th>
-                <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase">Statut</th>
-                <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase">Actions</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Fournisseur</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Type</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Contact</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Téléphone</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-white uppercase">Statut</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-white uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -567,24 +567,24 @@ export default function Fournisseurs() {
                     className="hover:bg-opacity-50"
                     style={{ backgroundColor: index % 2 === 0 ? 'white' : 'var(--color-surface-muted)' }}
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <div>
                         <p className="font-semibold" style={{ color: 'var(--color-primary)' }}>{fournisseur.nom}</p>
                         <p className="text-sm" style={{ color: 'var(--color-primary)' }}>{fournisseur.raisonSociale}</p>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <span className="text-sm">
                         {typeInfo?.icon} {typeInfo?.label}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <p className="text-sm" style={{ color: 'var(--color-primary)' }}>{fournisseur.contactNom}</p>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <p className="text-sm" style={{ color: 'var(--color-primary)' }}>{fournisseur.contactTelephone}</p>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td className="px-3 py-3 text-center">
                       <button
                         onClick={() => toggleActif(fournisseur)}
                         className="px-3 py-1 rounded-full text-xs font-semibold"

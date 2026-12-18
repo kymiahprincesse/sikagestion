@@ -193,15 +193,15 @@ export default function AuditHistorique({ module, enregistrementId = null }) {
           <table className="w-full">
             <thead className="bg-navyClair border-b-2 border-argent">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-bold text-navy">DATE & HEURE</th>
-                <th className="px-4 py-3 text-left text-xs font-bold text-navy">UTILISATEUR</th>
+                <th className="px-2.5 py-2.5 text-left text-xs font-bold text-navy">DATE & HEURE</th>
+                <th className="px-2.5 py-2.5 text-left text-xs font-bold text-navy">UTILISATEUR</th>
                 {!module && (
-                  <th className="px-4 py-3 text-left text-xs font-bold text-navy">MODULE</th>
+                  <th className="px-2.5 py-2.5 text-left text-xs font-bold text-navy">MODULE</th>
                 )}
-                <th className="px-4 py-3 text-left text-xs font-bold text-navy">ACTION</th>
-                <th className="px-4 py-3 text-left text-xs font-bold text-navy">RÉSUMÉ</th>
-                <th className="px-4 py-3 text-right text-xs font-bold text-navy">IMPACT FINANCIER</th>
-                <th className="px-4 py-3 text-center text-xs font-bold text-navy">DÉTAILS</th>
+                <th className="px-2.5 py-2.5 text-left text-xs font-bold text-navy">ACTION</th>
+                <th className="px-2.5 py-2.5 text-left text-xs font-bold text-navy">RÉSUMÉ</th>
+                <th className="px-2.5 py-2.5 text-right text-xs font-bold text-navy">IMPACT FINANCIER</th>
+                <th className="px-2.5 py-2.5 text-center text-xs font-bold text-navy">DÉTAILS</th>
               </tr>
             </thead>
             <tbody>
@@ -213,32 +213,32 @@ export default function AuditHistorique({ module, enregistrementId = null }) {
                       index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'
                     }`}
                   >
-                    <td className="px-4 py-3 text-sm text-navy">
+                    <td className="px-2.5 py-2.5 text-xs sm:text-sm text-navy whitespace-nowrap">
                       <div className="font-bold">{log.date}</div>
                       <div className="text-xs text-bleu">{log.heure}</div>
                     </td>
-                    <td className="px-4 py-3 text-sm text-navy font-medium">
+                    <td className="px-2.5 py-2.5 text-xs sm:text-sm text-navy font-medium">
                       {log.utilisateur}
                     </td>
                     {!module && (
-                      <td className="px-4 py-3 text-sm">
-                        <span className="px-2 py-1 bg-bleu text-white rounded text-xs font-bold">
+                      <td className="px-2.5 py-2.5 text-xs sm:text-sm">
+                        <span className="px-2 py-1 bg-bleu text-white rounded text-xs font-bold whitespace-nowrap">
                           {getModuleLabel(log.module)}
                         </span>
                       </td>
                     )}
-                    <td className="px-4 py-3 text-sm">
-                      <span className={`px-2 py-1 rounded text-xs font-bold ${getActionBadgeColor(log.action)}`}>
+                    <td className="px-2.5 py-2.5 text-xs sm:text-sm">
+                      <span className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${getActionBadgeColor(log.action)}`}>
                         {getActionLabel(log.action)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-navy">
+                    <td className="px-2.5 py-2.5 text-xs sm:text-sm text-navy">
                       {genererResume(log)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-right">
+                    <td className="px-2.5 py-2.5 text-xs sm:text-sm text-right whitespace-nowrap">
                       {formatImpactFinancier(log.impactFinancier)}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-2.5 py-2.5 text-center">
                       {(log.avant || log.apres) && (
                         <button
                           onClick={() => toggleDetails(log.id)}

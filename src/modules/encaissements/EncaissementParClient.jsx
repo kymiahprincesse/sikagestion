@@ -592,7 +592,7 @@ export default function EncaissementParClient() {
                   {headerGroup.headers.map(header => (
                     <th
                       key={header.id}
-                      className="px-4 py-3 text-left text-sm font-bold cursor-pointer hover:bg-opacity-90"
+                      className="px-2.5 py-2.5 text-left text-xs sm:text-sm font-bold cursor-pointer hover:bg-opacity-90 whitespace-nowrap"
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}
@@ -608,7 +608,7 @@ export default function EncaissementParClient() {
               {table.getRowModel().rows.map((row, idx) => (
                 <tr key={row.id} className={idx % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                   {row.getVisibleCells().map(cell => (
-                    <td key={cell.id} className="px-4 py-3 text-sm border-b border-argent">
+                    <td key={cell.id} className="px-2.5 py-2.5 text-xs sm:text-sm border-b border-argent">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}

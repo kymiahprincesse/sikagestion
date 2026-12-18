@@ -8,6 +8,9 @@ import ClientSelect from '../../components/ClientSelect'
 import { formatFCFA, generateSecureId } from '../../utils/format'
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
+import DesignationInput from '../../components/DesignationInput'
+import { useDevisDraft } from '../../hooks/useDevisDraft'
+import BrouillonAlerte from '../../components/BrouillonAlerte'
 
 const TYPES_TRAVAUX = ['Découpe', 'Pliage', 'Roulage', 'Assemblage', 'Soudure', 'Finition']
 const MATERIAUX = ['Acier carbone', 'Inox 304', 'Inox 316', 'Aluminium', 'Galvanisé']
@@ -26,7 +29,7 @@ const nouvelleLigne = () => ({ ...LIGNE_VIDE, id: generateSecureId('LIG') })
 export default function DevisChaudronnerie() {
   const pdfRef = useRef(null)
   const location = useLocation()
-  const { addDevis, updateDevis, getNextNumero, getDevisById } = useDevisStore()
+  const { devis, addDevis, updateDevis, getNextNumero, getDevisById } = useDevisStore()
   const { addLog } = useAuditStore()
   const { clients } = useClientsStore()
   const { ajouterNotification } = useNotificationsStore()
@@ -45,10 +48,19 @@ export default function DevisChaudronnerie() {
     lignes: [nouvelleLigne()],
     tauxRemise: 0,
     tvaActive: true,
+    afficherSignature: true,
     statut: 'BROUILLON'
   }))
 
   const [devisId, setDevisId] = useState(null)
+  const isEditing = Boolean(location.state?.devisId || devisId)
+  const { brouillonRestaure, effacerBrouillon } = useDevisDraft('chaudronnerie', devisData, setDevisData, isEditing)
+
+  const numeroEstDoublon = Boolean(
+    devisData.numero &&
+    devis &&
+    devis.some(d => d.numero?.trim()?.toLowerCase() === devisData.numero?.trim()?.toLowerCase() && d.id !== (devisId || location.state?.devisId))
+  );
 
 
   // Charger un devis existant si on vient de la liste avec location.state
@@ -68,6 +80,7 @@ export default function DevisChaudronnerie() {
             lignes: devisExist.lignes?.length > 0 ? devisExist.lignes : [nouvelleLigne()],
             tauxRemise: devisExist.tauxRemise || 0,
             tvaActive: devisExist.tvaActive !== undefined ? devisExist.tvaActive : true,
+            afficherSignature: devisExist.afficherSignature !== undefined ? devisExist.afficherSignature : true,
             statut: devisExist.statut || 'BROUILLON'
           })
           setDevisId(devisExist.id)
@@ -164,14 +177,26 @@ export default function DevisChaudronnerie() {
         lignes: [nouvelleLigne()],
         tauxRemise: 0,
         tvaActive: true,
+        afficherSignature: true,
         statut: 'BROUILLON'
       })
       setDevisId(null)
+      effacerBrouillon()
       addLog({ module: 'DEVIS_CHAUDRONNERIE', action: 'NOUVEAU', utilisateur: 'Utilisateur' })
     }
   }
 
   const handleEnregistrer = async () => {
+    if (numeroEstDoublon) {
+      ajouterNotification({
+        type: 'ATTENTION',
+        icone: '⚠️',
+        titre: 'NUMÉRO EN DOUBLE',
+        message: `Le numéro "${devisData.numero}" est déjà attribué à un autre devis. Veuillez attribuer un numéro unique.`
+      });
+      return;
+    }
+
     if (!devisData.clientId) {
       ajouterNotification({
         type: 'ATTENTION',
@@ -216,6 +241,7 @@ export default function DevisChaudronnerie() {
         lien: '/devis/liste'
       })
     }
+    effacerBrouillon()
     navigate('/devis/liste')
   }
 
@@ -268,7 +294,8 @@ export default function DevisChaudronnerie() {
       remise: totaux.remise,
       montantHT: totaux.montantHT,
       tva: totaux.tva,
-      ttc: totaux.ttc
+      ttc: totaux.ttc,
+      afficherSignature: devisData.afficherSignature !== false
     };
 
     printDevisHTML(templateData);
@@ -286,32 +313,64 @@ export default function DevisChaudronnerie() {
   const totaux = calculerTotaux()
 
   return (
-    <div className="min-h-screen bg-navyClair p-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-screen bg-navyClair w-full min-w-0">
+      <div className="w-full min-w-0">
+        <BrouillonAlerte visible={brouillonRestaure} onReset={effacerBrouillon} />
         
         <div className="bg-surface rounded-lg shadow-md p-4 mb-6 flex flex-wrap gap-3">
-          <button onClick={handleNouveau} className="flex items-center gap-2 px-4 py-2 bg-bleu text-white rounded-lg hover:bg-opacity-90 transition">
+          <button onClick={handleNouveau} className="flex items-center gap-2 px-4 py-2 bg-bleu text-white rounded-lg hover:bg-opacity-90 shadow-xs font-bold transition">
             ➕ Nouveau
           </button>
-          <button onClick={handleEnregistrer} className="flex items-center gap-2 px-4 py-2 bg-vert text-white rounded-lg hover:bg-opacity-90 transition">
+          <button onClick={handleEnregistrer} className="flex items-center gap-2 px-4 py-2 bg-vert text-white rounded-lg hover:bg-opacity-90 shadow-xs font-bold transition">
             💾 Enregistrer
           </button>
-          <button onClick={handleGenerePDF} className="flex items-center gap-2 px-4 py-2 bg-rouge text-white rounded-lg hover:bg-opacity-90 transition">
+          <button onClick={handleGenerePDF} className="flex items-center gap-2 px-4 py-2 bg-rouge text-white rounded-lg hover:bg-opacity-90 shadow-xs font-bold transition">
             📄 PDF
           </button>
           <button
             onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90' : 'bg-argent text-navy hover:bg-opacity-80'}`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
           >
             🔄 TVA 18% : {devisData.tvaActive ? 'Activée' : 'Désactivée'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDevisData(prev => ({ ...prev, afficherSignature: prev.afficherSignature === undefined ? false : !prev.afficherSignature }))}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium ${devisData.afficherSignature !== false ? 'bg-bleu text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
+            title="Activer ou désactiver l'affichage de la signature sur ce devis"
+          >
+            ✍️ Signature : {devisData.afficherSignature !== false ? 'Affichée' : 'Désactivée'}
           </button>
         </div>
 
         <div className="bg-surface rounded-lg shadow-md p-6 mb-6">
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
-              <label className="block text-sm font-semibold text-navy mb-2">N° Devis</label>
-              <input type="text" value={devisData.numero} readOnly className="w-full px-3 py-2 border border-argent rounded-lg bg-navyClair font-bold text-navy" />
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-semibold text-navy">N° Devis</label>
+                <button
+                  type="button"
+                  onClick={() => setDevisData(prev => ({ ...prev, numero: getNextNumero() }))}
+                  className="px-2.5 py-1 text-xs font-bold text-bleu bg-blue-50 hover:bg-bleu hover:text-white border border-blue-200 rounded-md shadow-xs transition-all flex items-center gap-1"
+                  title="Générer automatiquement le prochain numéro libre"
+                >
+                  🔄 N° suivant
+                </button>
+              </div>
+              <input
+                type="text"
+                value={devisData.numero || ''}
+                onChange={(e) => setDevisData(prev => ({ ...prev, numero: e.target.value }))}
+                className={`w-full px-3 py-2 border rounded-lg font-bold text-navy focus:outline-none ${
+                  numeroEstDoublon ? 'border-red-500 bg-red-50 text-red-900' : 'border-argent bg-white focus:border-rouge'
+                }`}
+                placeholder="Ex: N°991/SIKA/2026"
+              />
+              {numeroEstDoublon && (
+                <p className="text-xs text-red-600 font-semibold mt-1">
+                  ⚠️ Ce numéro est déjà attribué à un autre devis.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-semibold text-navy mb-2">Date</label>
@@ -375,7 +434,11 @@ export default function DevisChaudronnerie() {
                   return (
                     <tr key={ligne.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                       <td className="border border-argent px-4 py-2">
-                        <input type="text" value={ligne.designation} onChange={(e) => modifierLigne(ligne.id, 'designation', e.target.value)} className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge" placeholder="Désignation..." />
+                        <DesignationInput
+                          value={ligne.designation}
+                          onChange={(val) => modifierLigne(ligne.id, 'designation', val)}
+                          placeholder="Désignation..."
+                        />
                       </td>
                       <td className="border border-argent px-4 py-2">
                         <select value={ligne.typeTravail} onChange={(e) => modifierLigne(ligne.id, 'typeTravail', e.target.value)} className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge">
@@ -400,7 +463,7 @@ export default function DevisChaudronnerie() {
                       </td>
                       <td className="border border-argent px-4 py-2 text-right font-semibold text-navy">{formatFCFA(montant)}</td>
                       <td className="border border-argent px-4 py-2 text-center">
-                        <button onClick={() => supprimerLigne(ligne.id)} className="text-rouge hover:text-opacity-70" title="Supprimer">🗑</button>
+                        <button onClick={() => supprimerLigne(ligne.id)} className="p-1 px-2 bg-red-50 hover:bg-rouge hover:text-white text-rouge border border-red-200 rounded-md shadow-xs transition-all text-xs font-bold" title="Supprimer">🗑</button>
                       </td>
                     </tr>
                   )

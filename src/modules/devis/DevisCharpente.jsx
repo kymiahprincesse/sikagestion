@@ -8,6 +8,9 @@ import ClientSelect from '../../components/ClientSelect'
 import { formatFCFA, generateSecureId } from '../../utils/format'
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
+import DesignationInput from '../../components/DesignationInput'
+import { useDevisDraft } from '../../hooks/useDevisDraft'
+import BrouillonAlerte from '../../components/BrouillonAlerte'
 const TRAITEMENTS = ['Galvanisation à chaud', 'Peinture antirouille', 'Métallisation', 'Aucun']
 
 const LIGNE_VIDE = {
@@ -25,7 +28,7 @@ export default function DevisCharpente() {
   const pdfRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
-  const { addDevis, updateDevis, getNextNumero, getDevisById } = useDevisStore()
+  const { devis, addDevis, updateDevis, getNextNumero, getDevisById } = useDevisStore()
   const { addLog } = useAuditStore()
   const { clients } = useClientsStore()
   const { ajouterNotification } = useNotificationsStore()
@@ -45,10 +48,19 @@ export default function DevisCharpente() {
     lignes: [nouvelleLigne()],
     tauxRemise: 0,
     tvaActive: true,
+    afficherSignature: true,
     statut: 'BROUILLON'
   }))
 
   const [devisId, setDevisId] = useState(null)
+  const isEditing = Boolean(location.state?.devisId || devisId)
+  const { brouillonRestaure, effacerBrouillon } = useDevisDraft('charpente', devisData, setDevisData, isEditing)
+
+  const numeroEstDoublon = Boolean(
+    devisData.numero &&
+    devis &&
+    devis.some(d => d.numero?.trim()?.toLowerCase() === devisData.numero?.trim()?.toLowerCase() && d.id !== (devisId || location.state?.devisId))
+  );
   const [isSaving, setIsSaving] = useState(false)
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false)
   const loadedDevisIdRef = useRef(null)
@@ -176,6 +188,7 @@ export default function DevisCharpente() {
       statut: 'BROUILLON'
     })
     setDevisId(null)
+      effacerBrouillon()
     addLog({ module: 'DEVIS_CHARPENTE', action: 'NOUVEAU', utilisateur: 'Utilisateur' })
   }
 
@@ -213,7 +226,8 @@ export default function DevisCharpente() {
           message: `Devis ${devisData.numero} modifié - ${formatFCFA(totaux.ttc)}`,
           lien: '/devis/liste'
         })
-        navigate('/devis/liste')
+        effacerBrouillon()
+    navigate('/devis/liste')
       } else {
         const nouveau = await addDevis(devisComplet)
         setDevisId(nouveau.id)
@@ -223,7 +237,8 @@ export default function DevisCharpente() {
           message: `Devis ${nouveau.numero} enregistré - ${formatFCFA(totaux.ttc)}`,
           lien: '/devis/liste'
         })
-        navigate('/devis/liste')
+        effacerBrouillon()
+    navigate('/devis/liste')
       }
     } catch (error) {
       console.error('Erreur enregistrement:', error)
@@ -316,8 +331,9 @@ export default function DevisCharpente() {
   const totaux = calculerTotaux()
 
   return (
-    <div className="min-h-screen bg-navyClair p-6">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-screen bg-navyClair w-full min-w-0">
+      <div className="w-full min-w-0">
+        <BrouillonAlerte visible={brouillonRestaure} onReset={effacerBrouillon} />
         
         <div className="bg-surface rounded-lg shadow-md p-4 mb-6 flex flex-wrap gap-3">
           <button onClick={handleNouveau} disabled={isSaving} className="flex items-center gap-2 px-4 py-2 bg-bleu text-white rounded-lg hover:bg-opacity-90 transition disabled:opacity-50">
@@ -332,9 +348,18 @@ export default function DevisCharpente() {
           <button
             onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
             disabled={isSaving}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90' : 'bg-argent text-navy hover:bg-opacity-80'} disabled:opacity-50`}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'} disabled:opacity-50`}
           >
             🔄 TVA 18% : {devisData.tvaActive ? 'Activée' : 'Désactivée'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDevisData(prev => ({ ...prev, afficherSignature: prev.afficherSignature === undefined ? false : !prev.afficherSignature }))}
+            disabled={isSaving}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium ${devisData.afficherSignature !== false ? 'bg-bleu text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'} disabled:opacity-50`}
+            title="Activer ou désactiver l'affichage de la signature sur ce devis"
+          >
+            ✍️ Signature : {devisData.afficherSignature !== false ? 'Affichée' : 'Désactivée'}
           </button>
         </div>
 
@@ -421,7 +446,11 @@ export default function DevisCharpente() {
                   return (
                     <tr key={ligne.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                       <td className="border border-argent px-4 py-2">
-                        <input type="text" value={ligne.designation} onChange={(e) => modifierLigne(ligne.id, 'designation', e.target.value)} className="w-full px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge" placeholder="Désignation..." />
+                        <DesignationInput
+                          value={ligne.designation}
+                          onChange={(val) => modifierLigne(ligne.id, 'designation', val)}
+                          placeholder="Désignation..."
+                        />
                       </td>
                       <td className="border border-argent px-4 py-2">
                         <input type="text" value={ligne.surface} onChange={(e) => modifierLigne(ligne.id, 'surface', e.target.value)} className="w-full px-2 py-1 border border-argent rounded text-center focus:outline-none focus:border-rouge" placeholder="m²..." />
@@ -447,7 +476,7 @@ export default function DevisCharpente() {
                         )}
                       </td>
                       <td className="border border-argent px-4 py-2 text-center">
-                        <button onClick={() => supprimerLigne(ligne.id)} className="text-rouge hover:text-opacity-70" title="Supprimer">🗑</button>
+                        <button onClick={() => supprimerLigne(ligne.id)} className="p-1 px-2 bg-red-50 hover:bg-rouge hover:text-white text-rouge border border-red-200 rounded-md shadow-xs transition-all text-xs font-bold" title="Supprimer">🗑</button>
                       </td>
                     </tr>
                   )
@@ -512,7 +541,7 @@ export default function DevisCharpente() {
             </button>
             <button
               onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium text-sm ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90' : 'bg-argent text-navy hover:bg-opacity-80'}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium text-sm ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
             >
               🔄 TVA : {devisData.tvaActive ? 'ON' : 'OFF'}
             </button>
