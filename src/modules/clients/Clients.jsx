@@ -237,7 +237,7 @@ export default function Clients() {
       return {
         'Nom': c.nom,
         'Raison Sociale': c.raisonSociale || '',
-        'NCC': c.ncc || '',
+        'NCC / RCCM': c.ncc || '',
         'Secteur': c.secteur || '',
         'Ville': c.ville || '',
         'Pays': c.pays || '',
@@ -386,7 +386,7 @@ export default function Clients() {
       const infosGenerales = [
         ['Nom', client.nom || '—'],
         ['Raison Sociale', client.raisonSociale || '—'],
-        ['NCC', client.ncc || '—'],
+        ['NCC / RCCM', client.ncc || '—'],
         ['Secteur', client.secteur || '—'],
         ['Type', client.type || '—'],
         ['Statut', client.isActif ? 'Actif' : 'Inactif']
@@ -528,7 +528,7 @@ export default function Clients() {
           <div className="flex-1 min-w-[200px]">
             <input
               type="text"
-              placeholder="🔍 Rechercher (nom, NCC, contact, email, téléphone, ville, secteur...)..."
+              placeholder="🔍 Rechercher (nom, NCC / RCCM, contact, email, téléphone, ville, secteur...)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge focus:border-rouge"
@@ -610,7 +610,7 @@ export default function Clients() {
             <thead>
               <tr className="border-b-2 border-rouge bg-navyClair text-xs sm:text-sm">
                 <th className="text-left py-2.5 px-2.5 text-navy font-bold">Nom</th>
-                <th className="text-left py-2.5 px-2.5 text-navy font-bold">NCC</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">NCC / RCCM</th>
                 <th className="text-left py-2.5 px-2.5 text-navy font-bold">Secteur</th>
                 <th className="text-left py-2.5 px-2.5 text-navy font-bold">Ville</th>
                 <th className="text-left py-2.5 px-2.5 text-navy font-bold">Contact</th>
@@ -757,12 +757,13 @@ export default function Clients() {
 
                 <div>
                   <label className="text-sm font-medium text-navy block mb-1">
-                    NCC (Numéro Compte Client)
+                    NCC ou RCCM
                   </label>
                   <input
                     type="text"
                     value={formData.ncc}
                     onChange={(e) => setFormData({ ...formData, ncc: e.target.value })}
+                    placeholder="Ex: 2404617V ou CI-ABJ-2024-B-12345"
                     className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge focus:border-rouge"
                   />
                 </div>

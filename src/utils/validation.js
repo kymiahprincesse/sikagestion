@@ -19,7 +19,7 @@ export const ERROR_MESSAGES = {
   date: 'Veuillez entrer une date valide',
   dateFuture: 'La date doit être dans le futur',
   datePast: 'La date doit être dans le passé',
-  ncc: 'Le NCC doit contenir 8 chiffres',
+  ncc: 'Le NCC ou RCCM doit contenir entre 4 et 35 caractères alphanumériques',
   match: 'Les valeurs ne correspondent pas',
   url: 'Veuillez entrer une URL valide',
   fileType: (types) => `Types acceptés : ${types.join(', ')}`,
@@ -120,11 +120,11 @@ export const validators = {
     return date < now ? null : ERROR_MESSAGES.datePast;
   },
 
-  // NCC (Numéro de Compte Contribuable) - 8 chiffres
+  // NCC (Numéro de Compte Contribuable) ou RCCM
   ncc: (value) => {
     if (!value) return null;
-    const nccRegex = /^\d{8}$/;
-    return nccRegex.test(value) ? null : ERROR_MESSAGES.ncc;
+    const nccRccmRegex = /^[A-Z0-9\-\s/.]{4,35}$/i;
+    return nccRccmRegex.test(String(value).trim()) ? null : ERROR_MESSAGES.ncc;
   },
 
   // Correspondance entre deux champs
