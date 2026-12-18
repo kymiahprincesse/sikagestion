@@ -10,7 +10,7 @@ import { useAuditStore } from '../store/useAuditStore'
 import { Activity } from 'lucide-react'
 import { useClientsStore } from '../store/useClientsStore'
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Area, AreaChart } from 'recharts'
-import { TrendingUp, DollarSign, FileText, AlertTriangle, CheckCircle, Clock } from 'lucide-react'
+import { TrendingUp, DollarSign, FileText, AlertTriangle, CheckCircle, Clock, Users, Award } from 'lucide-react'
 import { formatFCFA } from '../utils/format'
 import { isDevisEnAttente, isDevisVisibleDansListe } from '../utils/devisStatus'
 import BackendStatusIndicator from '../components/BackendStatusIndicator'
@@ -42,11 +42,72 @@ export default function DashboardEnhanced() {
     return { aChiffrer: 0, enAttente: 0, soumis: 0, gagne: 0, perdu: 0 }
   }, [getStatistiquesAO, appelsDoffres])
 
+  // Déduplication stricte des clients et devis pour éviter tout doublon dans les KPI
+  const clientsUniques = useMemo(() => {
+    const seen = new Set()
+    return clients.filter((c) => {
+      const key = (c.nom || c.raisonSociale || String(c.id || '')).trim().toUpperCase()
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }, [clients])
+
+  const devisUniques = useMemo(() => {
+    const seen = new Set()
+    return devis.filter((d) => {
+      if (!isDevisVisibleDansListe(d)) return false
+      const key = (d.numero || d.reference || String(d.id || '')).trim().toUpperCase()
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }, [devis])
+
+  const moisCourant = useMemo(() => {
+    const now = new Date()
+    const prefixe = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const libelle = now.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+    return { prefixe, libelle }
+  }, [])
+
+  const devisDuMois = useMemo(() => {
+    return devisUniques
+      .filter((d) => {
+        const dt = String(d.dateDevis || d.date || d.dateCreation || '')
+        return dt.startsWith(moisCourant.prefixe)
+      })
+      .sort((a, b) => String(b.dateDevis || b.date || '').localeCompare(String(a.dateDevis || a.date || '')))
+  }, [devisUniques, moisCourant.prefixe])
+
+  const topClientsDuMois = useMemo(() => {
+    const parClient = new Map()
+    devisDuMois.forEach((d) => {
+      if (d.statut === 'ANNULE') return
+      const clientObj = clientsUniques.find((c) => c.id === d.clientId)
+      const nom = (clientObj?.nom || d.clientNom || '').trim()
+      if (!nom) return
+      const cle = nom.toUpperCase()
+      if (!parClient.has(cle)) {
+        parClient.set(cle, { nom, montantTTC: 0, nbDevis: 0 })
+      }
+      const entry = parClient.get(cle)
+      entry.montantTTC += Number(d.montantTTC || d.montantTotal || 0)
+      entry.nbDevis += 1
+    })
+    return Array.from(parClient.values())
+      .sort((a, b) => b.montantTTC - a.montantTTC || b.nbDevis - a.nbDevis)
+      .slice(0, 3)
+  }, [devisDuMois, clientsUniques])
+
+  const clientDuMois = topClientsDuMois[0] || null
+
   // Statistiques globales
   const stats = useMemo(() => {
     const totalCA = factures.reduce((sum, f) => sum + (f.montantTTC || 0), 0)
     const totalEncaisse = factures.reduce((sum, f) => sum + (f.montantEncaisse || 0), 0)
     const tauxEncaissement = totalCA > 0 ? (totalEncaisse / totalCA) * 100 : 0
+    const montantDevisMois = devisDuMois.reduce((sum, d) => sum + Number(d.montantTTC || d.montantTotal || 0), 0)
 
     return {
       totalCA,
@@ -54,14 +115,16 @@ export default function DashboardEnhanced() {
       totalRestant: totalCA - totalEncaisse,
       tauxEncaissement,
       nbFactures: factures.length,
-      nbDevis: devis.filter(isDevisVisibleDansListe).length,
-      nbDevisEnAttente: devis.filter(d => isDevisVisibleDansListe(d) && isDevisEnAttente(d.statut)).length,
+      nbDevis: devisUniques.length,
+      nbDevisMois: devisDuMois.length,
+      montantDevisMois,
+      nbDevisEnAttente: devisUniques.filter(d => isDevisEnAttente(d.statut)).length,
       nbAO: appelsDoffres.length,
       nbProjets: projets.length,
-      nbClients: clients.length,
+      nbClients: clientsUniques.length,
       soldeCaisse: soldeCaisse || 0
     }
-  }, [factures, devis, appelsDoffres, projets, clients, soldeCaisse])
+  }, [factures, devisUniques, devisDuMois, appelsDoffres, projets, clientsUniques, soldeCaisse])
 
   // Évolution CA par mois (6 derniers mois glissants)
   const evolutionCA = useMemo(() => {
@@ -228,22 +291,167 @@ export default function DashboardEnhanced() {
       </div>
 
       {/* STATISTIQUES RAPIDES */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="glass-panel p-5 rounded-xl shadow-md text-center hover:scale-[1.03] hover:shadow-lg transition-all duration-300 ease-out cursor-pointer border-t-2" style={{ borderTopColor: 'var(--color-primary)' }}>
-          <p className="text-3xl font-extrabold" style={{ color: 'var(--color-primary)' }}>{stats.nbClients}</p>
-          <p className="text-xs font-semibold tracking-wider uppercase mt-1.5 text-slate-500">Clients</p>
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div
+          onClick={() => navigate('/clients')}
+          className="glass-panel p-4 rounded-[var(--radius-ui)] border border-border border-t-2 hover:bg-navyClair/40 transition-colors cursor-pointer flex flex-col justify-between"
+          style={{ borderTopColor: 'var(--color-primary)' }}
+        >
+          <p className="text-xs font-semibold tracking-wider uppercase text-slate-500 flex items-center gap-1.5">
+            <Users size={14} /> Clients
+          </p>
+          <p className="text-2xl font-extrabold mt-1 tabular-nums" style={{ color: 'var(--color-primary)' }}>{stats.nbClients}</p>
         </div>
-        <div className="glass-panel p-5 rounded-xl shadow-md text-center hover:scale-[1.03] hover:shadow-lg transition-all duration-300 ease-out cursor-pointer border-t-2" style={{ borderTopColor: 'var(--color-primary)' }}>
-          <p className="text-3xl font-extrabold" style={{ color: 'var(--color-primary)' }}>{stats.nbProjets}</p>
-          <p className="text-xs font-semibold tracking-wider uppercase mt-1.5 text-slate-500">Projets</p>
+
+        <div
+          onClick={() => navigate('/devis/liste')}
+          className="glass-panel p-4 rounded-[var(--radius-ui)] border border-border border-t-2 hover:bg-navyClair/40 transition-colors cursor-pointer flex flex-col justify-between"
+          style={{ borderTopColor: 'var(--color-accent)' }}
+        >
+          <p className="text-xs font-semibold tracking-wider uppercase text-slate-500">Devis du mois</p>
+          <div className="mt-1">
+            <p className="text-2xl font-extrabold tabular-nums" style={{ color: 'var(--color-accent)' }}>{stats.nbDevisMois}</p>
+            <p className="text-[11px] font-semibold text-slate-500 truncate tabular-nums">{formatFCFA(stats.montantDevisMois)}</p>
+          </div>
         </div>
-        <div className="glass-panel p-5 rounded-xl shadow-md text-center hover:scale-[1.03] hover:shadow-lg transition-all duration-300 ease-out cursor-pointer border-t-2" style={{ borderTopColor: 'var(--color-primary)' }}>
-          <p className="text-3xl font-extrabold" style={{ color: 'var(--color-primary)' }}>{stats.nbDevis}</p>
-          <p className="text-xs font-semibold tracking-wider uppercase mt-1.5 text-slate-500">Devis</p>
+
+        <div
+          onClick={() => navigate('/clients')}
+          className="glass-panel p-4 rounded-[var(--radius-ui)] border border-border border-t-2 hover:bg-navyClair/40 transition-colors cursor-pointer flex flex-col justify-between"
+          style={{ borderTopColor: 'var(--color-success)' }}
+          title={clientDuMois ? `${clientDuMois.nom} — ${formatFCFA(clientDuMois.montantTTC)}` : 'Aucun devis ce mois'}
+        >
+          <p className="text-xs font-semibold tracking-wider uppercase text-slate-500 flex items-center gap-1">
+            <Award size={14} style={{ color: 'var(--color-success)' }} /> Client du mois
+          </p>
+          <div className="mt-1 min-w-0">
+            <p className="text-sm font-extrabold truncate" style={{ color: 'var(--color-primary)' }}>
+              {clientDuMois ? clientDuMois.nom : '—'}
+            </p>
+            <p className="text-[11px] font-semibold tabular-nums truncate" style={{ color: 'var(--color-success)' }}>
+              {clientDuMois ? `${clientDuMois.nbDevis} devis · ${formatFCFA(clientDuMois.montantTTC)}` : 'Aucun devis'}
+            </p>
+          </div>
         </div>
-        <div className="glass-panel p-5 rounded-xl shadow-md text-center hover:scale-[1.03] hover:shadow-lg transition-all duration-300 ease-out cursor-pointer border-t-2" style={{ borderTopColor: 'var(--color-primary)' }}>
-          <p className="text-3xl font-extrabold" style={{ color: 'var(--color-primary)' }}>{stats.nbAO}</p>
-          <p className="text-xs font-semibold tracking-wider uppercase mt-1.5 text-slate-500">Appels d'Offres</p>
+
+        <div
+          onClick={() => navigate('/devis/liste')}
+          className="glass-panel p-4 rounded-[var(--radius-ui)] border border-border border-t-2 hover:bg-navyClair/40 transition-colors cursor-pointer flex flex-col justify-between"
+          style={{ borderTopColor: 'var(--color-primary)' }}
+        >
+          <p className="text-xs font-semibold tracking-wider uppercase text-slate-500">Total Devis</p>
+          <p className="text-2xl font-extrabold mt-1 tabular-nums" style={{ color: 'var(--color-primary)' }}>{stats.nbDevis}</p>
+        </div>
+
+        <div
+          onClick={() => navigate('/planification')}
+          className="glass-panel p-4 rounded-[var(--radius-ui)] border border-border border-t-2 hover:bg-navyClair/40 transition-colors cursor-pointer flex flex-col justify-between"
+          style={{ borderTopColor: 'var(--color-primary)' }}
+        >
+          <p className="text-xs font-semibold tracking-wider uppercase text-slate-500">Projets</p>
+          <p className="text-2xl font-extrabold mt-1 tabular-nums" style={{ color: 'var(--color-primary)' }}>{stats.nbProjets}</p>
+        </div>
+
+        <div
+          onClick={() => navigate('/ao')}
+          className="glass-panel p-4 rounded-[var(--radius-ui)] border border-border border-t-2 hover:bg-navyClair/40 transition-colors cursor-pointer flex flex-col justify-between"
+          style={{ borderTopColor: 'var(--color-primary)' }}
+        >
+          <p className="text-xs font-semibold tracking-wider uppercase text-slate-500">Appels d'Offres</p>
+          <p className="text-2xl font-extrabold mt-1 tabular-nums" style={{ color: 'var(--color-primary)' }}>{stats.nbAO}</p>
+        </div>
+      </div>
+
+      {/* FOCUS DU MOIS EN COURS : CLIENT DU MOIS & DEVIS DU MOIS */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="glass-panel rounded-[var(--radius-ui)] border border-border overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-border flex items-center justify-between bg-navyClair/40">
+            <h3 className="text-sm font-bold flex items-center gap-2 uppercase tracking-wide" style={{ color: 'var(--color-primary)' }}>
+              <Award size={16} style={{ color: 'var(--color-success)' }} />
+              Client du mois ({moisCourant.libelle})
+            </h3>
+            <button
+              type="button"
+              onClick={() => navigate('/clients')}
+              className="text-xs font-semibold px-2.5 py-1 rounded bg-navy text-white hover:bg-opacity-90 shrink-0"
+            >
+              Voir clients ({stats.nbClients})
+            </button>
+          </div>
+          <div className="p-4">
+            {topClientsDuMois.length === 0 ? (
+              <p className="text-sm text-slate-500">Aucun devis enregistré pour {moisCourant.libelle}.</p>
+            ) : (
+              <div className="divide-y divide-border">
+                {topClientsDuMois.map((c, idx) => (
+                  <div key={c.nom} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 text-white ${idx === 0 ? 'bg-vert' : 'bg-navy'}`}>
+                        {idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-navy truncate">{c.nom}</p>
+                        <p className="text-xs text-slate-500 tabular-nums">{c.nbDevis} devis ce mois</p>
+                      </div>
+                    </div>
+                    <span className="text-sm font-bold text-rouge whitespace-nowrap tabular-nums">
+                      {formatFCFA(c.montantTTC)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="glass-panel rounded-[var(--radius-ui)] border border-border overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-border flex items-center justify-between bg-navyClair/40">
+            <h3 className="text-sm font-bold flex items-center gap-2 uppercase tracking-wide" style={{ color: 'var(--color-primary)' }}>
+              <FileText size={16} style={{ color: 'var(--color-accent)' }} />
+              Devis du mois ({stats.nbDevisMois})
+            </h3>
+            <button
+              type="button"
+              onClick={() => navigate('/devis/liste')}
+              className="text-xs font-semibold px-2.5 py-1 rounded bg-rouge text-white hover:bg-opacity-90 shrink-0"
+            >
+              Tous les devis
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            {devisDuMois.length === 0 ? (
+              <p className="p-4 text-sm text-slate-500">Aucun devis émis pour {moisCourant.libelle}.</p>
+            ) : (
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-surfaceMuted text-navy border-b border-border">
+                    <th className="px-3 py-2 text-left font-bold">N° Devis</th>
+                    <th className="px-3 py-2 text-left font-bold">Client</th>
+                    <th className="px-3 py-2 text-right font-bold">Montant TTC</th>
+                    <th className="px-3 py-2 text-center font-bold">Statut</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {devisDuMois.slice(0, 5).map((d) => (
+                    <tr key={d.id || d.numero} className="hover:bg-navyClair/30">
+                      <td className="px-3 py-2 font-bold text-navy whitespace-nowrap">{d.numero}</td>
+                      <td className="px-3 py-2 text-slate-700 max-w-[160px] truncate" title={d.clientNom}>{d.clientNom || '—'}</td>
+                      <td className="px-3 py-2 text-right font-bold text-rouge whitespace-nowrap tabular-nums">
+                        {formatFCFA(Number(d.montantTTC || d.montantTotal || 0))}
+                      </td>
+                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-bold text-white ${
+                          d.statut === 'VALIDE' ? 'bg-vert' : d.statut === 'ANNULE' ? 'bg-rouge' : 'bg-bleu'
+                        }`}>
+                          {d.statut || 'BROUILLON'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       </div>
 
