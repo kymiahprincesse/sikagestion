@@ -662,43 +662,25 @@ export default function ListeDevis() {
       id: 'actions',
       header: 'Actions',
       cell: ({ row }) => (
-        <div className="flex flex-wrap gap-1 w-[112px]">
-          <button
-            onClick={() => handleVoir(row.original)}
-            className="px-2 py-1 bg-bleu text-white rounded hover:bg-opacity-90 text-xs"
-            title="Voir"
-          >
-            👁
-          </button>
+        <div className="flex items-center gap-1 flex-nowrap whitespace-nowrap">
           <button
             onClick={() => handleModifier(row.original)}
-            className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+            className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
             title="Modifier"
           >
             📝
           </button>
           <button
-            onClick={() => handleExportPDF(row.original)}
-            className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
-            title="PDF"
-          >
-            📄
-          </button>
-          <button
             onClick={() => handlePrintDevis(row.original)}
-            className="px-2 py-1 bg-navy text-white rounded hover:bg-opacity-90 text-xs"
+            className="w-7 h-7 flex items-center justify-center bg-navy text-white rounded hover:bg-opacity-90 text-xs"
             title="Imprimer"
           >
             🖨️
           </button>
-{row.original.statut !== 'ACCEPTE' && row.original.statut !== 'FACTURE' && (
-  <button onClick={() => setShowSignaturePad(row.original.id)} className="px-2 py-1 bg-green-600 text-white rounded hover:bg-opacity-90 text-xs font-semibold shadow-xs" title="Faire Signer le Devis">
-    ✍️
-  </button>
-)}
-{row.original.statut !== 'FACTURE' && (
-  <button onClick={() => handleConvertirEnFacture(row.original)}
-              className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+          {row.original.statut !== 'FACTURE' && (
+            <button
+              onClick={() => handleConvertirEnFacture(row.original)}
+              className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
               title="Convertir en Facture"
             >
               🔄
@@ -707,7 +689,7 @@ export default function ListeDevis() {
           {row.original.statut === 'BROUILLON' && (
             <button
               onClick={() => handleChangerStatut(row.original, 'VALIDE')}
-              className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
+              className="w-7 h-7 flex items-center justify-center bg-vert text-white rounded hover:bg-opacity-90 text-xs"
               title="Valider le devis"
             >
               ✓
@@ -716,7 +698,7 @@ export default function ListeDevis() {
           {row.original.statut === 'BROUILLON' && (
             <button
               onClick={() => handleChangerStatut(row.original, 'ANNULE')}
-              className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+              className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
               title="Annuler le devis"
             >
               ✕
@@ -724,7 +706,7 @@ export default function ListeDevis() {
           )}
           <button
             onClick={() => handleSupprimer(row.original)}
-            className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
+            className="w-7 h-7 flex items-center justify-center bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
             title="Supprimer"
           >
             🗑️
@@ -732,7 +714,7 @@ export default function ListeDevis() {
         </div>
       )
     }
-  ], [handleChangerStatut, handleVoir, handleModifier, handleSupprimer, handleExportPDF, handleConvertirEnFacture, handlePrintDevis])
+  ], [handleChangerStatut, handleModifier, handleSupprimer, handleConvertirEnFacture, handlePrintDevis])
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -970,43 +952,25 @@ export default function ListeDevis() {
                                     </td>
                                     <td className="px-2 py-2 border-b border-argent text-navy text-xs whitespace-nowrap">{d.etabliPar || 'Utilisateur'}</td>
                                     <td className={`px-2 py-2 border-b border-argent sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}`}>
-                                      <div className="flex gap-1 flex-wrap w-[112px]">
-                                        <button
-                                          onClick={() => handleVoir(d)}
-                                          className="px-2 py-1 bg-bleu text-white rounded hover:bg-opacity-90 text-xs"
-                                          title="Voir"
-                                        >
-                                          👁
-                                        </button>
+                                      <div className="flex items-center gap-1 flex-nowrap whitespace-nowrap">
                                         <button
                                           onClick={() => handleModifier(d)}
-                                          className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+                                          className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
                                           title="Modifier"
                                         >
                                           📝
                                         </button>
                                         <button
-                                          onClick={() => handleExportPDF(d)}
-                                          className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
-                                          title="PDF"
-                                        >
-                                          📄
-                                        </button>
-                                        <button
                                           onClick={() => handlePrintDevis(d)}
-                                          className="px-2 py-1 bg-navy text-white rounded hover:bg-opacity-90 text-xs"
+                                          className="w-7 h-7 flex items-center justify-center bg-navy text-white rounded hover:bg-opacity-90 text-xs"
                                           title="Imprimer"
                                         >
                                           🖨️
                                         </button>
-{d.statut !== 'ACCEPTE' && d.statut !== 'FACTURE' && (
-  <button onClick={() => setShowSignaturePad(d.id)} className="px-2 py-1 bg-green-600 text-white rounded hover:bg-opacity-90 text-xs font-semibold shadow-xs" title="Faire Signer le Devis">
-    ✍️
-  </button>
-)}
-{d.statut !== 'FACTURE' && (
-  <button onClick={() => handleConvertirEnFacture(d)}
-                                            className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+                                        {d.statut !== 'FACTURE' && (
+                                          <button
+                                            onClick={() => handleConvertirEnFacture(d)}
+                                            className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
                                             title="Convertir en Facture"
                                           >
                                             🔄
@@ -1015,7 +979,7 @@ export default function ListeDevis() {
                                         {d.statut === 'BROUILLON' && (
                                           <button
                                             onClick={() => handleChangerStatut(d, 'VALIDE')}
-                                            className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
+                                            className="w-7 h-7 flex items-center justify-center bg-vert text-white rounded hover:bg-opacity-90 text-xs"
                                             title="Valider"
                                           >
                                             ✓
@@ -1024,7 +988,7 @@ export default function ListeDevis() {
                                         {d.statut === 'BROUILLON' && (
                                           <button
                                             onClick={() => handleChangerStatut(d, 'ANNULE')}
-                                            className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+                                            className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
                                             title="Annuler"
                                           >
                                             ✕
@@ -1032,7 +996,7 @@ export default function ListeDevis() {
                                         )}
                                         <button
                                           onClick={() => handleSupprimer(d)}
-                                          className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
+                                          className="w-7 h-7 flex items-center justify-center bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
                                           title="Supprimer"
                                         >
                                           🗑️
