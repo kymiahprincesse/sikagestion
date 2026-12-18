@@ -13,21 +13,21 @@ const GenerateExampleFile = () => {
     const wb = XLSX.utils.book_new();
     
     const clientsData = [
-      ['code', 'nom', 'contact', 'telephone', 'email', 'adresse', 'ville', 'pays', 'typeClient', 'conditionsPaiement', 'delaiPaiement', 'plafondCredit', 'solde', 'statut'],
-      ['CLI001', 'SOLIBRA', 'M. Jean KOUASSI', '+225 27 21 25 36 48', 'contact@solibra.ci', 'Zone Industrielle Yopougon', 'Abidjan', 'Côte d\'Ivoire', 'Entreprise', 'Net 30', '30', '500000', '0', 'Actif'],
-      ['CLI002', 'SOBEBRA', 'Mme. Awa KONE', '+225 27 21 35 47 89', 'contact@sobebra.ci', 'Boulevard VGE, Marcory', 'Abidjan', 'Côte d\'Ivoire', 'Entreprise', 'Net 45', '45', '750000', '0', 'Actif']
+      ['nom', 'raisonSociale', 'ncc', 'secteur', 'adresse', 'ville', 'pays', 'contactNom', 'contactTelephone', 'contactEmail', 'conditionsPaiement', 'type', 'isActif'],
+      ['SOLIBRA', 'SOLIBRA SA', '0123456A', 'Brasserie', 'Zone Industrielle Yopougon', 'Abidjan', 'Côte d\'Ivoire', 'M. Jean KOUASSI', '+225 27 21 25 36 48', 'contact@solibra.ci', '30', 'Entreprise', 'true'],
+      ['SOBEBRA', 'SOBEBRA SA', '0654321B', 'Brasserie', 'Zone Industrielle', 'Cotonou', 'Bénin', 'Mme. Awa KONE', '+229 21 35 47 89', 'contact@sobebra.bj', '45', 'Entreprise', 'true']
     ];
     
     const fournisseursData = [
-      ['code', 'nom', 'contact', 'telephone', 'email', 'adresse', 'ville', 'pays', 'categorie', 'conditionsPaiement', 'delaiPaiement', 'solde', 'statut'],
-      ['FRN001', 'ACIER CI', 'M. Koné Yao', '+225 07 08 09 10 11', 'acier@ci.com', 'Zone 4C', 'Abidjan', 'Côte d\'Ivoire', 'Matériaux', 'Net 45', '45', '0', 'Actif'],
-      ['FRN002', 'METAL AFRIQUE', 'M. Traoré', '+225 05 06 07 08 09', 'metal@afrique.com', 'Zone Industrielle', 'Abidjan', 'Côte d\'Ivoire', 'Métallurgie', 'Net 60', '60', '0', 'Actif']
+      ['nom', 'raisonSociale', 'type', 'secteur', 'adresse', 'ville', 'pays', 'contactNom', 'contactTelephone', 'contactEmail', 'conditionsPaiement', 'isActif'],
+      ['ACIER CI', 'ACIER CI SARL', 'Matériaux', 'Métallurgie', 'Zone 4C', 'Abidjan', 'Côte d\'Ivoire', 'M. Koné Yao', '+225 07 08 09 10 11', 'acier@ci.com', '45', 'true'],
+      ['METAL AFRIQUE', 'METAL AFRIQUE SA', 'Équipements', 'Industrie', 'Zone Industrielle', 'Abidjan', 'Côte d\'Ivoire', 'M. Traoré', '+225 05 06 07 08 09', 'metal@afrique.com', '60', 'true']
     ];
     
     const devisData = [
-      ['numero', 'date', 'clientId', 'clientNom', 'montantHT', 'tva', 'montantTTC', 'validiteJours', 'statut', 'lignes'],
-      ['DEV-2026-001', '2026-01-15', '1', 'SOLIBRA', '1000000', '180000', '1180000', '30', 'En attente', '[]'],
-      ['DEV-2026-002', '2026-01-20', '2', 'SOBEBRA', '750000', '135000', '885000', '30', 'Accepté', '[]']
+      ['numero', 'dateDevis', 'clientNom', 'typeDevis', 'objet', 'montantHT', 'montantTVA', 'montantTTC', 'statut'],
+      ['N°1100/SIKA/2026', '2026-01-15', 'SOLIBRA', 'CALORIFUGE', 'Isolation conduite vapeur', '1000000', '180000', '1180000', 'BROUILLON'],
+      ['N°1101/SIKA/2026', '2026-01-20', 'SOBEBRA', 'TUYAUTERIE', 'Pose tuyauterie inox', '750000', '135000', '885000', 'VALIDE']
     ];
     
     const facturesData = [

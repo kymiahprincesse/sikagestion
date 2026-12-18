@@ -80,50 +80,60 @@ export default function TourDeControle() {
     }, {});
 
   return (
-    <div style={{ padding: '20px', background: '#F8F9FC', minHeight: '100vh' }}>
+    <div className="w-full min-w-0 bg-surface border border-border rounded-b-[var(--radius-ui)] overflow-hidden">
 
-      <div style={{ background: 'var(--color-primary)', borderRadius: '12px',
-                    padding: '24px', marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <span style={{ fontSize: '32px' }}>🛡️</span>
-          <div>
-            <h1 style={{ color: 'white', margin: 0, fontSize: '22px', fontWeight: 'bold' }}>
-              TOUR DE CONTRÔLE
-            </h1>
-            <p style={{ color: 'var(--color-border)', margin: 0, fontSize: '13px' }}>
-              Journal d'audit complet — Accès réservé aux Administrateurs
-            </p>
-          </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ color: 'var(--color-accent)', fontWeight: 'bold', fontSize: '24px' }}>{logs.length}</div>
-              <div style={{ color: 'var(--color-border)', fontSize: '12px' }}>actions enregistrées</div>
+      <div className="bg-navy text-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-2xl sm:text-3xl shrink-0">🛡️</span>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold m-0 truncate">TOUR DE CONTRÔLE</h1>
+              <p className="text-xs text-slate-300 m-0">Journal d'audit complet — Accès réservé aux Administrateurs</p>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button onClick={() => fetchLogs({ module: filtreModule, action: filtreAction, dateDebut: filtreDateDeb, dateFin: filtreDateFin })}
-                style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-                         fontSize: '12px', fontWeight: 'bold', background: 'var(--color-secondary)', color: 'white' }}>
+          </div>
+          <div className="flex flex-col items-end gap-2 ml-auto">
+            <div className="text-right">
+              <span className="text-xl font-bold text-red-400 tabular-nums">{logs.length}</span>
+              <span className="text-xs text-slate-300 ml-1.5">actions enregistrées</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => fetchLogs({ module: filtreModule, action: filtreAction, dateDebut: filtreDateDeb, dateFin: filtreDateFin })}
+                className="px-3 py-1.5 rounded bg-bleu text-white text-xs font-bold hover:opacity-90 shrink-0"
+              >
                 🔄 Actualiser
               </button>
-              <button onClick={handleExportExcel}
-                style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-                         fontSize: '12px', fontWeight: 'bold', background: 'var(--color-success)', color: 'white' }}>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="px-3 py-1.5 rounded bg-vert text-white text-xs font-bold hover:opacity-90 shrink-0"
+              >
                 📥 Excel
               </button>
-              <button onClick={handlePurge} disabled={purgeLoading}
-                style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-                         fontSize: '12px', fontWeight: 'bold',
-                         background: confirmPurge ? 'var(--color-accent)' : 'var(--color-border)',
-                         color: confirmPurge ? 'white' : 'var(--color-primary)' }}>
+              <button
+                type="button"
+                onClick={handlePurge}
+                disabled={purgeLoading}
+                className={`px-3 py-1.5 rounded text-xs font-bold shrink-0 ${confirmPurge ? 'bg-rouge text-white' : 'bg-slate-200 text-navy hover:bg-slate-300'}`}
+              >
                 {purgeLoading ? '⏳...' : confirmPurge ? '✅ Confirmer purge' : '🗑️ Purger > 6 mois'}
               </button>
-              {confirmPurge && <button onClick={() => setConfirmPurge(false)}
-                style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', cursor: 'pointer',
-                         fontSize: '12px', background: 'var(--color-surface-muted)', color: 'var(--color-primary)' }}>Annuler</button>}
+              {confirmPurge && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmPurge(false)}
+                  className="px-3 py-1.5 rounded bg-slate-100 text-navy text-xs font-semibold hover:bg-slate-200 shrink-0"
+                >
+                  Annuler
+                </button>
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      <div className="p-3 sm:p-4 space-y-4">
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
         {[
@@ -396,6 +406,7 @@ export default function TourDeControle() {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

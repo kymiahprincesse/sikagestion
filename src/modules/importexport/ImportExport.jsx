@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Upload, Download, FileSpreadsheet, FileText, AlertCircle, CheckCircle2, ChevronDown } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { createSikaPDF, addSikaHeaderFooterToAllPages, getSikaContentMargins } from '../../utils/pdfTemplate';
 import { useClientsStore } from '../../store/useClientsStore';
 import { useFournisseursStore } from '../../store/useFournisseursStore';
@@ -31,43 +31,43 @@ const MODULES_CONFIG = {
     store: 'useClientsStore', 
     label: 'Clients',
     sheet: 'Clients',
-    fields: ['code', 'nom', 'contact', 'telephone', 'email', 'adresse', 'ville', 'pays', 'typeClient', 'conditionsPaiement', 'delaiPaiement', 'plafondCredit', 'solde', 'statut']
+    fields: ['nom', 'raisonSociale', 'ncc', 'secteur', 'adresse', 'ville', 'pays', 'contactNom', 'contactTelephone', 'contactEmail', 'conditionsPaiement', 'type', 'isActif', 'notes']
   },
   fournisseurs: { 
     store: 'useFournisseursStore', 
     label: 'Fournisseurs',
     sheet: 'Fournisseurs',
-    fields: ['code', 'nom', 'contact', 'telephone', 'email', 'adresse', 'ville', 'pays', 'categorie', 'conditionsPaiement', 'delaiPaiement', 'solde', 'statut']
+    fields: ['nom', 'raisonSociale', 'type', 'secteur', 'adresse', 'ville', 'pays', 'contactNom', 'contactTelephone', 'contactEmail', 'conditionsPaiement', 'numeroCompte', 'banque', 'isActif', 'notes']
   },
   devis: { 
     store: 'useDevisStore', 
     label: 'Devis',
     sheet: 'Devis',
-    fields: ['numero', 'date', 'clientId', 'clientNom', 'montantHT', 'tva', 'montantTTC', 'validiteJours', 'statut', 'lignes']
+    fields: ['numero', 'dateDevis', 'clientId', 'clientNom', 'typeDevis', 'objet', 'montantHT', 'montantTVA', 'montantTTC', 'statut', 'notes']
   },
   factures: { 
     store: 'useFacturesStore', 
     label: 'Factures',
     sheet: 'Factures',
-    fields: ['numero', 'date', 'dateEcheance', 'clientId', 'clientNom', 'montantHT', 'tva', 'montantTTC', 'montantPaye', 'solde', 'statut', 'lignes']
+    fields: ['numero', 'dateCreation', 'dateDepot', 'dateEcheance', 'clientId', 'clientNom', 'objet', 'montantHT', 'montantTVA', 'montantTTC', 'montantPaye', 'statut']
   },
   encaissements: { 
     store: 'useEncaissementsStore', 
     label: 'Encaissements',
     sheet: 'Encaissements',
-    fields: ['numero', 'date', 'factureId', 'factureNumero', 'clientId', 'clientNom', 'montant', 'modePaiement', 'reference', 'notes']
+    fields: ['reference', 'datePaiement', 'factureId', 'clientId', 'montant', 'modePaiement', 'notes']
   },
   ao: { 
     store: 'useAOStore', 
     label: 'Appels d\'Offres',
     sheet: 'AO',
-    fields: ['numero', 'reference', 'titre', 'client', 'datePublication', 'dateLimite', 'montantEstime', 'statut', 'priorite']
+    fields: ['numeroDevis', 'client', 'objet', 'dateDevis', 'dateReceptionAO', 'dateReponseAO', 'montantEstime', 'statut']
   },
   caisse: { 
     store: 'useCaisseStore', 
     label: 'Caisse',
     sheet: 'Caisse',
-    fields: ['date', 'type', 'categorie', 'montant', 'modePaiement', 'reference', 'description', 'beneficiaire']
+    fields: ['date', 'type', 'libelles', 'montant', 'modePaiement', 'reference', 'projet']
   },
   journal: { 
     store: 'useJournalStore', 
@@ -79,7 +79,7 @@ const MODULES_CONFIG = {
     store: 'usePlanificationStore', 
     label: 'Planification',
     sheet: 'Planification',
-    fields: ['titre', 'description', 'dateDebut', 'dateFin', 'statut', 'priorite', 'responsable', 'progression']
+    fields: ['nom', 'description', 'dateDebut', 'dateFin', 'statut', 'budgetPrevu', 'clientId']
   }
 };
 
@@ -190,7 +190,9 @@ const ImportExport = () => {
     setIsImporting(true);
     
     const reader = new FileReader();
-    reader.onload = (evt) => {
+        const reader2 = reader;
+        void reader2;
+    reader.onload = async (evt) => {
       try {
         const data = new Uint8Array(evt.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
@@ -198,7 +200,7 @@ const ImportExport = () => {
         const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
         
         const _headers = jsonData[0];
-        const dataRows = jsonData.slice(1);
+        const dataRows = jsonData.slice(1).filter(r => r.some(cell => cell !== '' && cell !== null && cell !== undefined));
         
         let imported = 0;
         let errors = [];
@@ -235,11 +237,6 @@ const ImportExport = () => {
               item[fieldName] = value;
             });
             
-            if (!item.id) {
-              item.id = `${moduleKey}_${Date.now()}_${rowIndex}`;
-            }
-            
-            imported++;
             return item;
           } catch (error) {
             errors.push({ row: rowIndex + 2, message: error.message });
@@ -289,17 +286,28 @@ const ImportExport = () => {
               }
             }
             
-            importedData.forEach(item => {
+            for (let idx = 0; idx < importedData.length; idx++) {
+              const item = importedData[idx];
               const state = store.getState();
               if (state[addMethod]) {
-                state[addMethod](item);
+                try {
+                  const res = await state[addMethod](item);
+                  if (res && res.success === false) {
+                    errors.push({ row: idx + 2, message: res.message || 'Erreur lors de l\'insertion' });
+                  } else {
+                    imported++;
+                  }
+                } catch (err) {
+                  errors.push({ row: idx + 2, message: err?.message || 'Erreur inconnue' });
+                }
               }
-            });
+            }
           }
         }
         
         setImportReport({ success: imported, errors });
         setIsImporting(false);
+        if (imported > 0) success(`${imported} ligne(s) importée(s) avec succès`);
       } catch (error) {
         setImportReport({ success: 0, errors: [{ row: 0, message: error.message }] });
         setIsImporting(false);
@@ -326,7 +334,7 @@ const ImportExport = () => {
     
     if (exportPeriod.start && exportPeriod.end) {
       data = data.filter(item => {
-        const itemDate = item.date || item.dateDebut || item.datePublication;
+        const itemDate = String(item.dateDevis || item.date || item.dateCreation || item.dateDepot || item.datePaiement || item.dateDebut || item.datePublication || '').slice(0, 10);
         return itemDate >= exportPeriod.start && itemDate <= exportPeriod.end;
       });
     }
@@ -405,14 +413,14 @@ const ImportExport = () => {
       })
     );
     
-    doc.autoTable({
+    autoTable(doc, {
       head: [config.fields],
       body: tableData,
       startY: margins.top + 15,
-      margin: { left: 20, right: 20, bottom: margins.bottom },
+      margin: { left: 15, right: 15, bottom: margins.bottom },
       styles: {
-        fontSize: 8,
-        cellPadding: 2,
+        fontSize: 7,
+        cellPadding: 1.5,
         font: 'helvetica'
       },
       headStyles: {

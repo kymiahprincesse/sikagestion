@@ -56,6 +56,7 @@ const PermBadge = ({ allowed, label }) => (
 
 const BTN = ({ onClick, color, bg, border, children, title, disabled }) => (
   <button
+    type="button"
     onClick={onClick}
     title={title}
     disabled={disabled}
@@ -173,14 +174,14 @@ const Utilisateurs = () => {
     setFormData({ nom: user.nom, login: user.login, email: user.email || '', role: user.role, telephone: user.telephone || '' });
   };
 
-  const handleSauvegarderEdition = () => {
+  const handleSauvegarderEdition = async () => {
     if (!formData.nom || !formData.login || !formData.telephone) { afficherMessage('error', 'Nom, login et téléphone obligatoires'); return; }
-    const result = modifierUtilisateur(modeEdition, formData);
-    if (result.success) {
+    const result = await modifierUtilisateur(modeEdition, formData);
+    if (result?.success) {
       enregistrerAction('UTILISATEUR', 'MODIFICATION', `Utilisateur ${formData.nom} modifié`);
       afficherMessage('success', 'Utilisateur modifié avec succès');
       setModeEdition(null); setFormData({});
-    } else { afficherMessage('error', result.message); }
+    } else { afficherMessage('error', result?.message || 'Erreur lors de la modification'); }
   };
 
   const handleChangerMotDePasse = (userId) => {
@@ -215,13 +216,13 @@ const Utilisateurs = () => {
     } finally { setLoadingReinit(false); }
   };
 
-  const handleToggleActif = (userId) => {
-    const result = toggleActif(userId);
-    if (result.success) {
+  const handleToggleActif = async (userId) => {
+    const result = await toggleActif(userId);
+    if (result?.success) {
       const user = result.utilisateur;
       enregistrerAction('UTILISATEUR', user.actif ? 'ACTIVATION' : 'DESACTIVATION', `Utilisateur ${user.nom}`);
       afficherMessage('success', `Utilisateur ${user.actif ? 'activé' : 'désactivé'}`);
-    } else { afficherMessage('error', result.message); }
+    } else { afficherMessage('error', result?.message || 'Erreur lors du changement de statut'); }
   };
 
   const handleSauvegarderAjout = async () => {
@@ -308,27 +309,29 @@ const Utilisateurs = () => {
   });
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: 'var(--color-surface-muted)' }}>
+    <div className="w-full min-w-0 bg-surface border border-border rounded-b-[var(--radius-ui)] overflow-hidden">
 
       {/* ─── HEADER ─────────────────────────────────────────────── */}
-      <div style={{ background: 'var(--color-primary)', padding: '20px 28px 0' }}>
-        <div style={{ maxWidth: '1300px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+      <div style={{ background: 'var(--color-primary)', padding: '16px 20px 0' }}>
+        <div className="w-full min-w-0">
+          <div className="flex flex-wrap justify-between items-start gap-3 mb-4">
             <div>
-              <h1 style={{ color: 'white', fontSize: '22px', fontWeight: 800, margin: 0 }}>🔐 Gestion des Utilisateurs</h1>
-              <p style={{ color: 'var(--color-border)', fontSize: '13px', margin: '4px 0 0' }}>Administration du personnel SIKA INDUSTRIE — droits et rôles</p>
+              <h1 style={{ color: 'white', fontSize: '20px', fontWeight: 800, margin: 0 }}>🔐 Gestion des Utilisateurs</h1>
+              <p style={{ color: 'var(--color-border)', fontSize: '12px', margin: '4px 0 0' }}>Administration du personnel SIKA INDUSTRIE — droits et rôles</p>
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div className="flex flex-wrap gap-2">
               <button
+                type="button"
                 onClick={handleSyncSupabase}
                 disabled={syncing}
-                style={{ background: syncing ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '8px', padding: '9px 16px', fontWeight: 700, cursor: syncing ? 'not-allowed' : 'pointer', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                style={{ background: syncing ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.15)', color: 'white', border: '1px solid rgba(255,255,255,0.3)', borderRadius: '8px', padding: '8px 14px', fontWeight: 700, cursor: syncing ? 'not-allowed' : 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}
               >
                 {syncing ? '⏳' : '🔄'} {syncing ? 'Sync...' : 'Synchroniser'}
               </button>
               <button
+                type="button"
                 onClick={() => navigate('/parametres')}
-                style={{ background: 'var(--color-accent)', color: 'white', border: 'none', borderRadius: '8px', padding: '9px 18px', fontWeight: 700, cursor: 'pointer', fontSize: '13px' }}
+                style={{ background: 'var(--color-accent)', color: 'white', border: 'none', borderRadius: '8px', padding: '8px 16px', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}
               >
                 ⚙️ Paramètres
               </button>
@@ -336,7 +339,7 @@ const Utilisateurs = () => {
           </div>
 
           {/* Stats Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '10px', marginBottom: '16px' }}>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-4">
             {[
               { label: 'Total', value: stats.total, color: 'white', bg: 'rgba(255,255,255,0.12)', icon: '👥' },
               { label: 'Actifs', value: stats.actifs, color: '#4ADE80', bg: 'rgba(74,222,128,0.15)', icon: '✅' },
@@ -362,7 +365,7 @@ const Utilisateurs = () => {
         </div>
       </div>
 
-      <div style={{ maxWidth: '1300px', margin: '0 auto', padding: '24px 28px' }}>
+      <div className="w-full min-w-0 p-3 sm:p-4">
 
         {/* TOAST NOTIFICATION SUPPRIMÉ ICI CAR ON UTILISE LE SYSTEME GLOBAL */}
 

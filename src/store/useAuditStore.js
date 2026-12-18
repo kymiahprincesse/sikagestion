@@ -58,6 +58,35 @@ function maskSuperAdmin(logs) {
   );
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hydrateAuditRow(row) {
+  const d = (row.details && typeof row.details === 'object') ? row.details : {};
+  const ts = d.timestamp || row.date_creation || new Date().toISOString();
+  const dt = new Date(ts);
+  return {
+    id: row.id,
+    action: row.action || '',
+    module: d.module || row.module || '',
+    utilisateur: d.utilisateur || d.userNom || d.userLogin || '',
+    userId: d.userId || row.utilisateur_id || null,
+    userNom: d.userNom || d.utilisateur || '',
+    userLogin: d.userLogin || '',
+    userRole: d.userRole || '',
+    cible: d.cible || '',
+    details: typeof d.details === 'string' ? d.details : (typeof row.details === 'string' ? row.details : ''),
+    metadata: d.metadata || {},
+    avant: d.avant || null,
+    apres: d.apres || null,
+    impactFinancier: d.impactFinancier ?? null,
+    ipAddress: d.ipAddress || 'N/A',
+    userAgent: d.userAgent || '',
+    timestamp: ts,
+    dateJour: d.dateJour || dt.toLocaleDateString('fr-FR'),
+    heureExacte: d.heureExacte || dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+  };
+}
+
 export const useAuditStore = create((set, get) => ({
   logs: [],
   loading: false,
@@ -80,75 +109,82 @@ export const useAuditStore = create((set, get) => ({
       utilisateur?.email === SUPER_ADMIN_EMAIL
     ) return;
 
-    const entry = {
-      module,
-      action,
-      utilisateur:  utilisateur?.nom || utilisateur?.login || '',
-      userId:       utilisateur?.id,
-      userNom:      utilisateur?.nom,
-      userLogin:    utilisateur?.login,
-      userRole:     utilisateur?.role,
-      cible,
-      details,
-      metadata:     metadata || {},
-      avant:        avant || null,
-      apres:        apres || null,
-      impact_financier: impactFinancier !== null ? impactFinancier : null,
-      ipAddress:    await getClientIP(),
-      userAgent:    navigator.userAgent,
-      timestamp:    new Date().toISOString(),
-      dateJour:     new Date().toLocaleDateString('fr-FR'),
-      heureExacte:  new Date().toLocaleTimeString('fr-FR', {
-                      hour: '2-digit', minute: '2-digit', second: '2-digit'
-                    }),
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const detailsPayload = {
+      module: module || '',
+      utilisateur: utilisateur?.nom || utilisateur?.login || '',
+      userId: utilisateur?.id || null,
+      userNom: utilisateur?.nom || '',
+      userLogin: utilisateur?.login || '',
+      userRole: utilisateur?.role || '',
+      cible: cible || '',
+      details: details || '',
+      metadata: metadata || {},
+      avant: avant || null,
+      apres: apres || null,
+      impactFinancier: impactFinancier !== null ? impactFinancier : null,
+      ipAddress: await getClientIP(),
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      timestamp: nowIso,
+      dateJour: now.toLocaleDateString('fr-FR'),
+      heureExacte: now.toLocaleTimeString('fr-FR', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      }),
+    };
+
+    const dbRow = {
+      utilisateur_id: (utilisateur?.id && UUID_RE.test(String(utilisateur.id))) ? utilisateur.id : null,
+      action: action || 'ACTION',
+      details: detailsPayload,
+      date_creation: nowIso,
     };
 
     try {
       const { data, error } = await supabase
         .from('audit_logs')
-        .insert([entry])
+        .insert([dbRow])
         .select()
         .single();
-      if (!error && data) {
-        set(state => ({ logs: [data, ...state.logs] }));
+      if (error) throw error;
+      if (data) {
+        const hydrated = hydrateAuditRow(data);
+        set(state => ({ logs: [hydrated, ...state.logs] }));
       }
     } catch (e) {
-      // SECURITY: Les logs d'audit ne sont plus stockés en local pour éviter
-      // la fuite de données sensibles. Seul Supabase stocke les logs.
       console.warn('[Audit] Échec stockage Supabase:', e.message);
-      // Fallback: stockage en mémoire uniquement (perdu au refresh)
-      set(state => ({ logs: [{ ...entry, id: generateSecureId('LOG') }, ...state.logs] }));
+      const fallback = hydrateAuditRow({ ...dbRow, id: generateSecureId('LOG') });
+      set(state => ({ logs: [fallback, ...state.logs] }));
     }
   },
 
   fetchLogs: async (filtres = {}) => {
-    set({ loading: true });
+    set({ loading: true, error: null });
     try {
       let query = supabase
         .from('audit_logs')
         .select('*')
-        .order('timestamp', { ascending: false })
+        .order('date_creation', { ascending: false })
         .limit(500);
 
-      if (filtres.module)      query = query.eq('module', filtres.module);
       if (filtres.action)      query = query.eq('action', filtres.action);
-      if (filtres.userId)      query = query.eq('userId', filtres.userId);
-      if (filtres.dateDebut)   query = query.gte('timestamp', filtres.dateDebut);
-      if (filtres.dateFin)     query = query.lte('timestamp', filtres.dateFin + 'T23:59:59');
+      if (filtres.dateDebut)   query = query.gte('date_creation', filtres.dateDebut);
+      if (filtres.dateFin)     query = query.lte('date_creation', filtres.dateFin + 'T23:59:59');
 
       const { data, error } = await query;
       if (error) throw error;
-      set({ logs: maskSuperAdmin(data || []), loading: false });
+      let hydrated = maskSuperAdmin((data || []).map(hydrateAuditRow));
+      if (filtres.module) hydrated = hydrated.filter(l => l.module === filtres.module);
+      if (filtres.userId) hydrated = hydrated.filter(l => l.userId === filtres.userId);
+      set({ logs: hydrated, loading: false });
     } catch (err) {
-      // SECURITY: Pas de fallback vers localStorage pour les logs d'audit
       console.warn('[Audit] Erreur fetch Supabase:', err?.message);
-      set({ logs: [], loading: false });
+      set({ logs: [], loading: false, error: err?.message || null });
     }
   },
 
   clearLogs: async () => {
-    await supabase.from('audit_logs').delete().neq('id', 0);
-    // SECURITY: Plus de localStorage pour les logs
+    await supabase.from('audit_logs').delete().not('id', 'is', null);
     set({ logs: [] });
   },
 
@@ -176,9 +212,8 @@ export const useAuditStore = create((set, get) => ({
     const cutoff = new Date();
     cutoff.setMonth(cutoff.getMonth() - 6);
     const cutoffISO = cutoff.toISOString();
-    await supabase.from('audit_logs').delete().lt('timestamp', cutoffISO);
-    // SECURITY: Pas de localStorage pour les logs d'audit - uniquement Supabase
-    set(state => ({ logs: state.logs.filter(l => l.timestamp >= cutoffISO) }));
+    await supabase.from('audit_logs').delete().lt('date_creation', cutoffISO);
+    set(state => ({ logs: state.logs.filter(l => (l.timestamp || '') >= cutoffISO) }));
   },
 }));
 

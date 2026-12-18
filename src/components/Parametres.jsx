@@ -1,17 +1,16 @@
 import { useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { useAudit } from '../hooks/useAudit';
 import { useParametresStore } from '../store/useParametresStore';
 import { useAuditStore } from '../store/useAuditStore';
 import { AUDIT_MODULES } from '../config/auditConfig';
-import { useNotification } from '../hooks/useNotification';
-import NotificationToast from './NotificationToast';
+import { useNotifications } from './NotificationProvider';
 
 export default function Parametres() {
   const { logModification } = useAudit();
-  const { notifications: toasts, success, removeNotification } = useNotification();
+  const { success, confirm } = useNotifications();
   const store = useParametresStore();
   const { logs, fetchLogs, clearOldLogs } = useAuditStore();
   const [confirmVider, setConfirmVider] = useState(false);
@@ -118,23 +117,67 @@ export default function Parametres() {
     success('Préférences notifications sauvegardées');
   };
 
-  const handleReset = () => {
-    if (!window.confirm('Réinitialiser tous les paramètres aux valeurs par défaut ?')) return;
+  const handleReset = async () => {
+    const ok = await confirm({
+      title: 'Réinitialiser les paramètres',
+      message: 'Réinitialiser tous les paramètres aux valeurs par défaut ?',
+      type: 'warning',
+      confirmText: 'Confirmer',
+      cancelText: 'Annuler',
+    });
+    if (!ok) return;
     store.resetParametres();
+    const s = useParametresStore.getState();
+    setEntreprise({
+      nom: s.nomEntreprise, adresse: s.adresseEntreprise,
+      telephone1: s.telephoneEntreprise, telephone2: s.telephone2 || '',
+      email: s.emailEntreprise, siteWeb: s.siteWeb || '',
+      capital: s.capital || '', cc: s.cc || '', rcm: s.rcm || '', rccm: s.rccm || '',
+    });
+    setFinancier({
+      tauxTVA: Math.round((s.tvaRate || 0.18) * 100),
+      devise: s.devise || 'FCFA',
+      tauxRemiseDefaut: s.tauxRemiseDefaut ?? 10,
+      delaiPaiementDefaut: s.delaiPaiementDefaut ?? 30,
+      plafondAlerteCredit: s.plafondAlerteCredit ?? 5000000,
+      tauxHoraireTechnicien: s.tauxHoraireTechnicien ?? 15000,
+      soldeInitialEncaissements: s.soldeInitialEncaissements ?? 0,
+    });
+    setBudget({
+      indemnitRepas: s.indemniteRepas ?? 5000,
+      prixCarburant: s.prixCarburant ?? 700,
+      consommationMoyenne: s.consommationMoyenne ?? 8,
+    });
+    setSecurite({
+      timeoutSession: s.timeoutSession ?? 30,
+      maxTentativesConnexion: s.maxTentativesConnexion ?? 3,
+      filigraneActif: s.filigraneActif ?? true,
+      auditActif: s.auditActif ?? true,
+      otpActif: s.otpActif ?? true,
+    });
+    setNotifs({
+      budgetDepasse: s.notifBudgetDepasse ?? true,
+      facturesImpayees: s.notifFacturesImpayees ?? true,
+      devisGagnes: s.notifDevisGagnes ?? true,
+      nouveauxAO: s.notifNouveauxAO ?? true,
+      encaissements: s.notifEncaissements ?? true,
+      tachesRetard: s.notifTachesRetard ?? true,
+    });
     success('Paramètres réinitialisés aux valeurs par défaut');
   };
 
   const handleExportPDF = async () => {
     await fetchLogs();
+    const currentLogs = useAuditStore.getState().logs;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     doc.setFontSize(14); doc.setTextColor(27, 42, 74);
     doc.text('Rapport d\'audit — SIKA INDUSTRIE', 14, 16);
     doc.setFontSize(9); doc.setTextColor(100, 100, 100);
-    doc.text(`Exporté le ${new Date().toLocaleDateString('fr-FR')} — ${logs.length} entrées`, 14, 23);
-    doc.autoTable({
+    doc.text(`Exporté le ${new Date().toLocaleDateString('fr-FR')} — ${currentLogs.length} entrées`, 14, 23);
+    autoTable(doc, {
       startY: 28,
       head: [['Date', 'Heure', 'Utilisateur', 'Rôle', 'Module', 'Action', 'Cible', 'Détails']],
-      body: logs.map(l => [
+      body: currentLogs.map(l => [
         l.dateJour || '-', l.heureExacte || '-',
         l.userNom || l.userLogin || '-', l.userRole || '-',
         l.module || '-', l.action || '-',
@@ -144,7 +187,7 @@ export default function Parametres() {
       headStyles: { fillColor: [27, 42, 74], textColor: [255, 255, 255] },
     });
     doc.save(`audit-sika-${new Date().toISOString().split('T')[0]}.pdf`);
-    success(`${logs.length} entrées exportées en PDF`);
+    success(`${currentLogs.length} entrées exportées en PDF`);
   };
 
   const handleExportExcel = async () => {
@@ -170,24 +213,22 @@ export default function Parametres() {
   };
 
   return (
-    <div style={{ padding: '20px', background: '#F8F9FC', minHeight: '100vh' }}>
-      <NotificationToast notifications={toasts} onClose={removeNotification} />
+    <div className="w-full min-w-0 bg-surface border border-border rounded-b-[var(--radius-ui)] p-3 sm:p-4">
 
-      <div style={{ background: 'var(--color-primary)', borderRadius: '12px',
-                    padding: '24px', marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <span style={{ fontSize: '32px' }}>⚙️</span>
+      <div className="bg-navy rounded-[var(--radius-ui)] p-4 sm:p-5 mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl sm:text-3xl">⚙️</span>
             <div>
-              <h1 style={{ color: 'white', margin: 0, fontSize: '22px', fontWeight: 'bold' }}>
+              <h1 style={{ color: 'white', margin: 0, fontSize: '20px', fontWeight: 'bold' }}>
                 PARAMÈTRES SYSTÈME
               </h1>
-              <p style={{ color: 'var(--color-border)', margin: 0, fontSize: '13px' }}>
+              <p style={{ color: 'var(--color-border)', margin: 0, fontSize: '12px' }}>
                 Configuration globale de SIKAGESTION
               </p>
             </div>
           </div>
-          <button onClick={handleReset} style={{ ...btnAction, background: 'var(--color-accent)' }}>
+          <button type="button" onClick={handleReset} style={{ ...btnAction, background: 'var(--color-accent)' }}>
             🔄 Réinitialiser
           </button>
         </div>
@@ -221,7 +262,7 @@ export default function Parametres() {
         </button>
       </Section>
 
-      <Section titre="Paramètres financiers" icone="�">
+      <Section titre="Paramètres financiers" icone="💰">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '16px' }}>
           <Field label="Taux TVA (%)" type="number" value={financier.tauxTVA}
             onChange={v => setFinancier({...financier, tauxTVA: parseFloat(v)})} />
@@ -243,7 +284,7 @@ export default function Parametres() {
         </button>
       </Section>
 
-      <Section titre="Budget planification" icone="�">
+      <Section titre="Budget planification" icone="🚗">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '16px' }}>
           <Field label="Indemnité repas/personne/jour (FCFA)" type="number" value={budget.indemnitRepas}
             onChange={v => setBudget({...budget, indemnitRepas: parseInt(v)})} />
@@ -257,7 +298,7 @@ export default function Parametres() {
         </button>
       </Section>
 
-      <Section titre="Session & Sécurité" icone="�">
+      <Section titre="Session & Sécurité" icone="🔐">
         <div style={{ display: 'grid', gap: '20px' }}>
           <div>
             <label style={{ display: 'block', fontWeight: 'bold', color: 'var(--color-primary)', marginBottom: '8px' }}>
@@ -282,7 +323,7 @@ export default function Parametres() {
         </button>
       </Section>
 
-      <Section titre="Notifications" icone="�">
+      <Section titre="Notifications" icone="🔔">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '16px' }}>
           <Toggle label="Budget dépassé" checked={notifs.budgetDepasse}
             onChange={v => setNotifs({...notifs, budgetDepasse: v})} />
@@ -302,10 +343,10 @@ export default function Parametres() {
         </button>
       </Section>
 
-      <Section titre="Tour de contrôle & Audit" icone="�️">
+      <Section titre="Tour de contrôle & Audit" icone="🛡️">
         <div style={{ marginBottom: '16px', padding: '14px', background: 'var(--color-surface-muted)',
                       borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <span style={{ fontSize: '28px' }}>�📊</span>
+          <span style={{ fontSize: '28px' }}>📊</span>
           <div>
             <div style={{ fontWeight: 'bold', color: 'var(--color-primary)', fontSize: '20px' }}>{logs.length} actions</div>
             <div style={{ color: '#555', fontSize: '12px' }}>enregistrées dans le journal d'audit</div>
