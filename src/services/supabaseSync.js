@@ -74,22 +74,24 @@ export const syncService = {
     try {
       const devisData = devis.map(d => ({
         id: d.id,
+        reference: d.reference || d.numero || `DEV-${Date.now()}`,
         numero: d.numero,
-        client_id: d.clientId,
-        client_nom: d.clientNom,
-        type_devis: d.typeDevis,
+        client_id: d.clientId || d.client_id,
+        client_nom: d.clientNom || d.client_nom,
+        type: d.typeDevis || d.type || 'STANDARD',
+        type_devis: d.typeDevis || d.type || 'STANDARD',
         objet: d.objet,
-        montant_ht: d.montantHT,
-        montant_tva: d.montantTVA,
-        montant_ttc: d.montantTTC,
-        montant_total: d.montantTotal,
+        montant_ht: d.montantHT ?? d.montant_ht ?? 0,
+        tva: d.montantTVA !== undefined ? d.montantTVA : (d.tva !== undefined ? d.tva : 0),
+        montant_ttc: d.montantTTC ?? d.montant_ttc ?? 0,
+        montant_total: d.montantTotal || d.montantTTC || d.montant_ttc || 0,
         statut: d.statut,
-        date_devis: d.dateDevis,
-        date_validation: d.dateValidation,
-        date_annulation: d.dateAnnulation,
-        date_transformation: d.dateTransformation,
+        date_devis: d.dateDevis || d.date_devis,
+        date_validation: d.dateValidation || d.date_validation,
+        date_annulation: d.dateAnnulation || d.date_annulation,
+        date_transformation: d.dateTransformation || d.date_transformation,
         notes: d.notes,
-        date_creation: d.dateCreation
+        date_creation: d.dateCreation || d.date_creation
       }))
 
       const { error } = await supabase

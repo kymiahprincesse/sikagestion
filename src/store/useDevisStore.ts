@@ -9,21 +9,26 @@ import { normalizeDevisStatut, detecterTypeDevis } from '../utils/devisStatus';
 import { Devis } from '../types';
 
 function toSupabaseRow(devis: Partial<Devis> & Record<string, any>) {
+  const typeVal = devis.typeDevis || devis.type || detecterTypeDevis(devis) || 'STANDARD';
+  const refVal = devis.reference || devis.numero || `DEV-${Date.now()}`;
+  const tvaVal = devis.montantTVA !== undefined ? devis.montantTVA : (devis.tva !== undefined ? devis.tva : 0);
   return {
-    numero: devis.numero,
-    client_id: devis.clientId || null,
-    client_nom: devis.clientNom || null,
-    type_devis: devis.typeDevis || devis.type || detecterTypeDevis(devis),
+    reference: refVal,
+    numero: devis.numero || refVal,
+    client_id: devis.clientId || devis.client_id || null,
+    client_nom: devis.clientNom || devis.client_nom || null,
+    type: typeVal,
+    type_devis: typeVal,
     objet: devis.objet || null,
-    montant_ht: devis.montantHT || 0,
-    montant_tva: devis.montantTVA || 0,
-    montant_ttc: devis.montantTTC || 0,
-    montant_total: devis.montantTotal || devis.montantTTC || 0,
+    montant_ht: devis.montantHT ?? devis.montant_ht ?? 0,
+    tva: tvaVal,
+    montant_ttc: devis.montantTTC ?? devis.montant_ttc ?? 0,
+    montant_total: devis.montantTotal || devis.montantTTC || devis.montant_ttc || 0,
     statut: devis.statut || 'BROUILLON',
-    date_devis: devis.dateDevis || getTodayISO(),
-    date_validation: devis.dateValidation || null,
-    date_annulation: devis.dateAnnulation || null,
-    date_transformation: devis.dateTransformation || null,
+    date_devis: devis.dateDevis || devis.date_devis || getTodayISO(),
+    date_validation: devis.dateValidation || devis.date_validation || null,
+    date_annulation: devis.dateAnnulation || devis.date_annulation || null,
+    date_transformation: devis.dateTransformation || devis.date_transformation || null,
     notes: devis.notes || null,
   };
 }
@@ -59,17 +64,34 @@ export const useDevisStore = create<DevisStoreState>()(
   persist(
     (set, get) => ({
       devis: [],
-      compteurGlobal: 990,
+      compteurGlobal: 991,
 
       getNextNumero: () => {
-        let { compteurGlobal } = get();
-        if (compteurGlobal < 990) {
-          compteurGlobal = 990;
-          setTimeout(() => set({ compteurGlobal: 990 }), 0); // Eviter set pendant le render
-        }
+        const { compteurGlobal, devis } = get();
         const annee = new Date().getFullYear();
-        const numero = `N°${compteurGlobal}/SIKA/${annee}`;
-        return numero;
+        let nextSeq = (compteurGlobal && compteurGlobal >= 991) ? compteurGlobal : 991;
+
+        // Calculer automatiquement le prochain numéro en fonction des devis existants
+        if (devis && devis.length > 0) {
+          devis.forEach((d: any) => {
+            if (d.numero) {
+              const m = d.numero.match(/N°?\s*(\d+)/i);
+              if (m && m[1]) {
+                const val = parseInt(m[1], 10);
+                if (val >= nextSeq) {
+                  nextSeq = val + 1;
+                }
+              }
+            }
+          });
+        }
+
+        // S'assurer qu'aucun devis n'a exactement ce numéro
+        while (devis && devis.some((d: any) => d.numero?.trim()?.toLowerCase() === `N°${nextSeq}/SIKA/${annee}`.toLowerCase())) {
+          nextSeq++;
+        }
+
+        return `N°${nextSeq}/SIKA/${annee}`;
       },
 
       incrementCompteur: () => {
@@ -79,25 +101,25 @@ export const useDevisStore = create<DevisStoreState>()(
       addDevis: async (devis, options = {}) => {
         const { ignorerDoublons = false, fusionnerSiDoublon = false } = options;
         
-        let numero = devis.numero;
+        let numero = devis.numero?.trim();
         if (!numero) {
           numero = get().getNextNumero();
           devis.numero = numero;
         }
 
-        // FORCE LA CORRECTION: Auto-générer un nouveau numéro si celui-ci est déjà pris
+        // Vérification anti-doublon stricte et synchronisation du compteur
         if (!devis.id) {
           let localNumero = numero;
-          let counter = get().compteurGlobal;
           const annee = new Date().getFullYear();
+          let counter = get().compteurGlobal || 991;
           
-          while (get().devis.some(d => d.numero === localNumero)) {
+          while (get().devis.some(d => d.numero?.trim()?.toLowerCase() === localNumero.toLowerCase())) {
             counter++;
             localNumero = `N°${counter}/SIKA/${annee}`;
           }
           
           if (localNumero !== numero) {
-            set({ compteurGlobal: counter });
+            set({ compteurGlobal: counter + 1 });
             numero = localNumero;
             devis.numero = localNumero;
           }
@@ -204,17 +226,19 @@ export const useDevisStore = create<DevisStoreState>()(
           }));
           // Sauvegarder les lignes dans lignes_devis
           if (nouveauDevis.lignes && nouveauDevis.lignes.length > 0) {
-            const lignesRows = nouveauDevis.lignes.map((l, idx) => ({
-              devis_id: data.id,
-              designation: l.designation || '',
-              quantite: parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 0,
-              ml: parseFloat(l.ml) || parseFloat(l.longueur) || 0,
-              pt: parseFloat(l.pt) || 0,
-              unite: l.unite || l.typeProfil || l.typeTravail || null,
-              pu: parseFloat(l.pu) || 0,
-              montant: parseFloat(l.montant) || (parseFloat(l.surface || l.qte || l.quantite || l.longueur || 0) * parseFloat(l.pu || 0)),
-              ordre: idx,
-            }));
+            const lignesRows = nouveauDevis.lignes.map((l: any, idx: number) => {
+              const desc = l.designation || l.description || `Ligne ${idx + 1}`;
+              const qteVal = parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 1;
+              const puVal = parseFloat(l.pu) || parseFloat(l.prix_unitaire) || 0;
+              const totalVal = parseFloat(l.montant) || parseFloat(l.montant_total) || (qteVal * puVal);
+              return {
+                devis_id: data.id,
+                description: desc,
+                quantite: qteVal,
+                prix_unitaire: puVal,
+                montant_total: totalVal,
+              };
+            });
             try {
               const { error: le } = await supabase.from('lignes_devis').insert(lignesRows);
               if (le) logger.error('Supabase lignes_devis insert:', le.message);
@@ -268,17 +292,19 @@ export const useDevisStore = create<DevisStoreState>()(
           try {
             await supabase.from('lignes_devis').delete().eq('devis_id', id);
             if (lignesMaj.length > 0) {
-              const lignesRows = lignesMaj.map((l, idx) => ({
-                devis_id: id,
-                designation: l.designation || '',
-                quantite: parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 0,
-                ml: parseFloat(l.ml) || parseFloat(l.longueur) || 0,
-                pt: parseFloat(l.pt) || 0,
-                unite: l.unite || l.typeProfil || l.typeTravail || null,
-                pu: parseFloat(l.pu) || 0,
-                montant: parseFloat(l.montant) || (parseFloat(l.surface || l.qte || l.quantite || l.longueur || 0) * parseFloat(l.pu || 0)),
-                ordre: idx,
-              }));
+              const lignesRows = lignesMaj.map((l: any, idx: number) => {
+                const desc = l.designation || l.description || `Ligne ${idx + 1}`;
+                const qteVal = parseFloat(l.qte) || parseFloat(l.quantite) || parseFloat(l.surface) || parseFloat(l.longueur) || 1;
+                const puVal = parseFloat(l.pu) || parseFloat(l.prix_unitaire) || 0;
+                const totalVal = parseFloat(l.montant) || parseFloat(l.montant_total) || (qteVal * puVal);
+                return {
+                  devis_id: id,
+                  description: desc,
+                  quantite: qteVal,
+                  prix_unitaire: puVal,
+                  montant_total: totalVal,
+                };
+              });
               const { error: le } = await supabase.from('lignes_devis').insert(lignesRows);
               if (le) logger.error('Supabase lignes_devis update:', le.message);
             }
@@ -356,8 +382,27 @@ export const useDevisStore = create<DevisStoreState>()(
         }
       },
 
-      setDevis: (devis) => {
-        set({ devis: devis.map((d) => ({ ...d, statut: normalizeDevisStatut(d.statut) })) });
+      setDevis: (nouveauxDevis) => {
+        const { devis: currentDevis } = get();
+        const map = new Map<string, any>();
+        nouveauxDevis.forEach((d) => {
+          const existing = currentDevis.find((c: any) => c.id === d.id || c.numero === d.numero);
+          const lignes = (d.lignes && d.lignes.length > 0)
+            ? d.lignes
+            : (existing?.lignes?.length > 0 ? existing.lignes : []);
+          map.set(d.id, {
+            ...(existing || {}),
+            ...d,
+            lignes,
+            statut: normalizeDevisStatut(d.statut)
+          });
+        });
+        currentDevis.forEach((c: any) => {
+          if (!map.has(c.id) && !nouveauxDevis.some((nd: any) => nd.numero === c.numero)) {
+            map.set(c.id, c);
+          }
+        });
+        set({ devis: Array.from(map.values()) });
       },
 
       // Fonctions pour Realtime (pas d'appel Supabase pour éviter boucle)
@@ -531,7 +576,13 @@ export const useDevisStore = create<DevisStoreState>()(
       }
       // ═══════════════════════════════════════════════════
     }),
-    { name: 'sika_devis', partialize: () => ({}) }
+    {
+      name: 'sika_devis',
+      partialize: (state) => ({
+        devis: state.devis,
+        compteurGlobal: state.compteurGlobal
+      })
+    }
   )
 );
 
@@ -544,13 +595,13 @@ export interface CompteurDevisStoreState {
 export const useCompteurDevisStore = create<CompteurDevisStoreState>()(
   persist(
     (set, get) => ({
-      compteur: 990,
+      compteur: 991,
       incrementer: () => set((state) => ({ compteur: state.compteur + 1 })),
       getCompteur: () => {
         let { compteur } = get();
-        if (compteur < 990) {
-          compteur = 990;
-          setTimeout(() => set({ compteur: 990 }), 0);
+        if (compteur < 991) {
+          compteur = 991;
+          setTimeout(() => set({ compteur: 991 }), 0);
         }
         return compteur;
       }
