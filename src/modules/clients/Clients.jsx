@@ -271,6 +271,50 @@ export default function Clients() {
     }
   }
 
+  const buildListeClientsPDF = (ctx) => {
+    const { doc, startY, MARGE_G, CONTENT_W } = ctx
+    let y = startY
+
+    doc.setFillColor(240, 244, 248)
+    doc.rect(MARGE_G, y - 3.5, CONTENT_W, 7.5, 'F')
+    doc.setFontSize(8)
+    doc.setFont('helvetica', 'normal')
+    doc.setTextColor(60, 72, 88)
+    doc.text(
+      `Édition : ${formatDate(new Date())}   |   Total : ${filteredClients.length} client(s)`,
+      MARGE_G + 3,
+      y + 1.2
+    )
+    y += 7
+
+    const columns = ['Nom', 'Ville', 'Téléphone', 'Type', 'Statut', 'Devis', 'CA Total (FCFA)']
+    const rows = filteredClients.map(c => {
+      const stats = getClientStats(c.id)
+      return [
+        c.nom || '—',
+        c.ville || '—',
+        c.contactTelephone || '—',
+        c.type || 'Client',
+        c.isActif ? 'Actif' : 'Inactif',
+        stats.nbDevis || 0,
+        formatMontant(stats.caTotal || 0)
+      ]
+    })
+
+    sikaTable(doc, columns, rows, y, ctx, {
+      fitOnePage: true,
+      columnStyles: {
+        0: { cellWidth: 48, fontStyle: 'bold' },
+        1: { cellWidth: 26 },
+        2: { cellWidth: 28 },
+        3: { cellWidth: 22 },
+        4: { cellWidth: 16, halign: 'center' },
+        5: { cellWidth: 16, halign: 'center' },
+        6: { cellWidth: 34, halign: 'right', fontStyle: 'bold' },
+      },
+    })
+  }
+
   const handleExportPDF = async () => {
     if (filteredClients.length === 0) {
       error('Aucun client à exporter')
@@ -278,35 +322,10 @@ export default function Clients() {
     }
 
     try {
-      const ctx = await createSikaPDF('LISTE DES CLIENTS')
-      const { doc, startY, MARGE_G } = ctx
-      
-      let y = startY
-      
-      doc.setFontSize(9)
-      doc.setTextColor(100, 100, 100)
-      doc.text(`Date d'édition : ${formatDate(new Date())}`, MARGE_G, y)
-      doc.text(`Total : ${filteredClients.length} client(s)`, MARGE_G + 60, y)
-      y += 8
-      
-      const columns = ['Nom', 'Ville', 'Téléphone', 'Type', 'Statut', 'Devis', 'CA Total (FCFA)']
-      const rows = filteredClients.map(c => {
-        const stats = getClientStats(c.id)
-        return [
-          c.nom || '',
-          c.ville || '',
-          c.contactTelephone || '',
-          c.type || 'Client',
-          c.isActif ? 'Actif' : 'Inactif',
-          stats.nbDevis || 0,
-          formatMontant(stats.caTotal || 0)
-        ]
-      })
-      
-      sikaTable(doc, columns, rows, y, ctx)
-      
+      const ctx = await createSikaPDF('LISTE DES CLIENTS', { showSignature: false })
+      buildListeClientsPDF(ctx)
       await finalizeSikaPDF(ctx, `SIKA_Clients_${new Date().toISOString().split('T')[0]}.pdf`)
-      
+
       addLog({
         module: 'clients',
         action: 'Export PDF',
@@ -327,35 +346,10 @@ export default function Clients() {
     }
 
     try {
-      const ctx = await createSikaPDF('LISTE DES CLIENTS')
-      const { doc, startY, MARGE_G } = ctx
-      
-      let y = startY
-      
-      doc.setFontSize(9)
-      doc.setTextColor(100, 100, 100)
-      doc.text(`Date : ${formatDate(new Date())}`, MARGE_G, y)
-      doc.text(`Total : ${filteredClients.length} client(s)`, MARGE_G + 60, y)
-      y += 8
-      
-      const columns = ['Nom', 'Ville', 'Téléphone', 'Type', 'Statut', 'Devis', 'CA Total (FCFA)']
-      const rows = filteredClients.map(c => {
-        const stats = getClientStats(c.id)
-        return [
-          c.nom || '',
-          c.ville || '',
-          c.contactTelephone || '',
-          c.type || 'Client',
-          c.isActif ? 'Actif' : 'Inactif',
-          stats.nbDevis || 0,
-          formatMontant(stats.caTotal || 0)
-        ]
-      })
-      
-      sikaTable(doc, columns, rows, y, ctx)
-      
+      const ctx = await createSikaPDF('LISTE DES CLIENTS', { showSignature: false })
+      buildListeClientsPDF(ctx)
       await openPDFForPrint(ctx)
-      
+
       addLog({
         module: 'clients',
         action: 'Impression globale',
@@ -370,21 +364,25 @@ export default function Clients() {
 
   const handlePrintFiche = async (client) => {
     try {
-      const ctx = await createSikaPDF(`FICHE CLIENT - ${client.nom}`)
-      const { doc, startY, MARGE_G } = ctx
+      const ctx = await createSikaPDF(`FICHE CLIENT - ${client.nom}`, { showSignature: false })
+      const { doc, startY, MARGE_G, CONTENT_W } = ctx
       const stats = getClientStats(client.id)
-      
+      const colW = (CONTENT_W - 6) / 2
+      const col2X = MARGE_G + colW + 6
+
       let y = startY
-      
-      // Section INFORMATIONS GÉNÉRALES
-      doc.setFontSize(12)
+
+      // En-têtes 2 colonnes : INFORMATIONS GÉNÉRALES | COORDONNÉES
+      doc.setFillColor(27, 42, 74)
+      doc.rect(MARGE_G, y - 3.5, colW, 7, 'F')
+      doc.rect(col2X, y - 3.5, colW, 7, 'F')
+      doc.setFontSize(8.5)
       doc.setFont('helvetica', 'bold')
-      doc.setTextColor(27, 42, 74)
-      doc.text('INFORMATIONS GÉNÉRALES', MARGE_G, y)
-      y += 8
-      
-      doc.setFontSize(10)
-      doc.setFont('helvetica', 'normal')
+      doc.setTextColor(255, 255, 255)
+      doc.text('INFORMATIONS GÉNÉRALES', MARGE_G + 3, y + 1)
+      doc.text('COORDONNÉES', col2X + 3, y + 1)
+      y += 7
+
       const infosGenerales = [
         ['Nom', client.nom || '—'],
         ['Raison Sociale', client.raisonSociale || '—'],
@@ -393,26 +391,6 @@ export default function Clients() {
         ['Type', client.type || '—'],
         ['Statut', client.isActif ? 'Actif' : 'Inactif']
       ]
-      
-      infosGenerales.forEach(([label, value]) => {
-        doc.setFont('helvetica', 'bold')
-        doc.text(label + ' :', MARGE_G + 5, y)
-        doc.setFont('helvetica', 'normal')
-        doc.text(value, MARGE_G + 50, y)
-        y += 6
-      })
-      
-      y += 5
-      
-      // Section COORDONNÉES
-      doc.setFontSize(12)
-      doc.setFont('helvetica', 'bold')
-      doc.setTextColor(27, 42, 74)
-      doc.text('COORDONNÉES', MARGE_G, y)
-      y += 8
-      
-      doc.setFontSize(10)
-      doc.setFont('helvetica', 'normal')
       const coordonnees = [
         ['Adresse', client.adresse || '—'],
         ['Ville', client.ville || '—'],
@@ -421,44 +399,70 @@ export default function Clients() {
         ['Téléphone', client.contactTelephone || '—'],
         ['Email', client.contactEmail || '—']
       ]
-      
-      coordonnees.forEach(([label, value]) => {
+
+      doc.setFontSize(8)
+      doc.setTextColor(27, 42, 74)
+      for (let i = 0; i < 6; i++) {
+        const [l1, v1] = infosGenerales[i]
+        const [l2, v2] = coordonnees[i]
         doc.setFont('helvetica', 'bold')
-        doc.text(label + ' :', MARGE_G + 5, y)
+        doc.text(`${l1} :`, MARGE_G + 2, y)
         doc.setFont('helvetica', 'normal')
-        doc.text(value, MARGE_G + 50, y)
-        y += 6
-      })
-      
-      y += 5
-      
-      // Section STATISTIQUES
-      doc.setFontSize(12)
+        doc.text(String(v1).slice(0, 34), MARGE_G + 28, y)
+
+        doc.setFont('helvetica', 'bold')
+        doc.text(`${l2} :`, col2X + 2, y)
+        doc.setFont('helvetica', 'normal')
+        doc.text(String(v2).slice(0, 34), col2X + 25, y)
+        y += 5
+      }
+      y += 3
+
+      // Bandeau STATISTIQUES
+      doc.setFillColor(240, 244, 248)
+      doc.rect(MARGE_G, y - 3, CONTENT_W, 9, 'F')
+      doc.setFontSize(8)
       doc.setFont('helvetica', 'bold')
       doc.setTextColor(27, 42, 74)
-      doc.text('STATISTIQUES', MARGE_G, y)
-      y += 8
-      
-      doc.setFontSize(10)
-      doc.setFont('helvetica', 'normal')
-      const statistiques = [
-        ['Nombre de devis', (stats.nbDevis || 0).toString()],
-        ['Nombre de factures', (stats.nbFactures || 0).toString()],
-        ['Nombre de projets', (stats.nbProjets || 0).toString()],
-        ['CA Total', formatMontant(stats.caTotal || 0) + ' FCFA'],
-        ['Reste à recouvrer', formatMontant(stats.resteARecouvrer || 0) + ' FCFA']
-      ]
-      
-      statistiques.forEach(([label, value]) => {
+      doc.text(
+        `Devis : ${stats.nbDevis || 0}   |   Factures : ${stats.nbFactures || 0}   |   Projets : ${stats.nbProjets || 0}   |   CA Total : ${formatMontant(stats.caTotal || 0)} FCFA   |   Reste : ${formatMontant(stats.resteARecouvrer || 0)} FCFA`,
+        MARGE_G + 3,
+        y + 2.5
+      )
+      y += 9
+
+      // Historique des devis du client sur la même feuille A4
+      const clientDevis = devis.filter(d => d.clientId === client.id)
+      if (clientDevis.length > 0) {
+        doc.setFontSize(9)
         doc.setFont('helvetica', 'bold')
-        doc.text(label + ' :', MARGE_G + 5, y)
-        doc.setFont('helvetica', 'normal')
-        doc.text(value, MARGE_G + 50, y)
-        y += 6
-      })
-      
+        doc.setTextColor(27, 42, 74)
+        doc.text(`HISTORIQUE DES DEVIS (${clientDevis.length})`, MARGE_G, y)
+        y += 3
+
+        const dCols = ['N° Devis', 'Objet / Désignation', 'Date', 'Montant TTC', 'Statut']
+        const dRows = clientDevis.map(d => [
+          d.numero || '—',
+          d.objet || '—',
+          formatDate(d.dateDevis || d.date || d.dateCreation),
+          formatMontant(d.montantTTC || d.montantTotal || 0),
+          d.statut || 'BROUILLON'
+        ])
+
+        sikaTable(doc, dCols, dRows, y, ctx, {
+          fitOnePage: true,
+          columnStyles: {
+            0: { cellWidth: 32, fontStyle: 'bold' },
+            1: { cellWidth: 78 },
+            2: { cellWidth: 24, halign: 'center' },
+            3: { cellWidth: 32, halign: 'right', fontStyle: 'bold' },
+            4: { cellWidth: 24, halign: 'center' },
+          },
+        })
+      }
+
       await openPDFForPrint(ctx)
-      
+
       addLog({
         module: 'clients',
         action: 'Impression fiche client',

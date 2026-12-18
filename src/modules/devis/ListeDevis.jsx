@@ -421,99 +421,50 @@ export default function ListeDevis() {
     addLog({ module: 'LISTE_DEVIS', action: 'EXPORT_EXCEL', utilisateur: utilisateurConnecte?.nom || 'Utilisateur' })
   }
 
-  const handleExportPDFListe = async () => {
-    const titre = filtreType ? `LISTE DES DEVIS - ${filtreType}` : 'LISTE DES DEVIS';
-    const ctx = await createSikaPDF(titre);
-    const { doc, startY, MARGE_G, PAGE_W } = ctx;
-
+  const buildListeDevisPDF = (ctx) => {
+    const { doc, startY, endY, MARGE_G, PAGE_W, CONTENT_W } = ctx;
     let y = startY;
 
-    // En-tête avec filtres
-    doc.setFontSize(9);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Date d'édition : ${formatDatePDF(new Date())}`, MARGE_G, y);
-    doc.text(`Total : ${devisFiltres.length} devis`, MARGE_G + 60, y);
-    if (filtreType) doc.text(`Catégorie : ${filtreType}`, MARGE_G + 110, y);
-    if (filtreStatut) doc.text(`Statut : ${filtreStatut}`, MARGE_G + 160, y);
-    y += 10;
-
-    // Tableau avec Établi par
-    const columns = ['N° Devis', 'Client', 'Type', 'Date', 'Montant TTC', 'Statut', 'Établi par'];
-    const rows = devisFiltres.map(d => [
-      d.numero,
-      d.clientNom,
-      d.typeDevis || d.type,
-      formatDatePDF(d.date),
-      formatMontant(d.ttc),
-      d.statut,
-      d.etabliPar || 'Utilisateur'
-    ]);
-
-    const finalY = sikaTable(doc, columns, rows, y, ctx);
-    y = finalY + 10;
-
-    // Récapitulatif des statuts
-    const stats = {
-      BROUILLON: devisFiltres.filter(d => d.statut === 'BROUILLON').length,
-      VALIDE: devisFiltres.filter(d => d.statut === 'VALIDE').length,
-      FACTURE: devisFiltres.filter(d => d.statut === 'FACTURE').length,
-      ANNULE: devisFiltres.filter(d => d.statut === 'ANNULE').length
-    };
-
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(27, 42, 74);
-    doc.text('RÉCAPITULATIF PAR STATUT :', MARGE_G, y);
-    y += 6;
-
+    // Bandeau métadonnées compact sur 1 ligne
+    doc.setFillColor(240, 244, 248);
+    doc.rect(MARGE_G, y - 3.5, CONTENT_W, 7.5, 'F');
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    doc.text(`Brouillon: ${stats.BROUILLON} | Validé: ${stats.VALIDE} | Facturé: ${stats.FACTURE} | Annulé: ${stats.ANNULE}`, MARGE_G, y);
-    y += 10;
+    doc.setTextColor(60, 72, 88);
+    const metaParts = [
+      `Édition : ${formatDatePDF(new Date())}`,
+      `Total : ${devisFiltres.length} devis`,
+      filtreType ? `Catégorie : ${filtreType}` : null,
+      filtreStatut ? `Statut : ${filtreStatut}` : null,
+    ].filter(Boolean);
+    doc.text(metaParts.join('   |   '), MARGE_G + 3, y + 1.2);
+    y += 7;
 
-    // Total général
-    const totalTTC = devisFiltres.reduce((sum, d) => sum + (d.ttc || 0), 0);
-    doc.setFillColor(27, 42, 74);
-    doc.rect(MARGE_G, y - 4, PAGE_W - MARGE_G * 2, 12, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL GÉNÉRAL TTC :', MARGE_G + 5, y + 4);
-    doc.text(formatMontant(totalTTC) + ' FCFA', PAGE_W - MARGE_G - 5, y + 4, { align: 'right' });
-
-    await finalizeSikaPDF(ctx, `SIKA_Liste_Devis_${new Date().toISOString().split('T')[0]}.pdf`);
-    addLog({ module: 'LISTE_DEVIS', action: 'EXPORT_PDF_LISTE', utilisateur: utilisateurConnecte?.nom || 'Utilisateur' });
-  }
-
-  const handlePrintListe = async () => {
-    const titre = filtreType ? `LISTE DES DEVIS - ${filtreType}` : 'LISTE DES DEVIS';
-    const ctx = await createSikaPDF(titre);
-    const { doc, startY, MARGE_G, PAGE_W } = ctx;
-
-    let y = startY;
-
-    // En-tête avec filtre appliqué
-    doc.setFontSize(9);
-    doc.setTextColor(100, 100, 100);
-    doc.text(`Date d'édition : ${formatDatePDF(new Date())}`, MARGE_G, y);
-    doc.text(`Total : ${devisFiltres.length} devis`, MARGE_G + 60, y);
-    if (filtreType) doc.text(`Catégorie : ${filtreType}`, MARGE_G + 110, y);
-    if (filtreStatut) doc.text(`Statut : ${filtreStatut}`, MARGE_G + 160, y);
-    y += 10;
-
-    // Tableau avec colonne Établi par ajoutée
     const columns = ['N° Devis', 'Client', 'Type', 'Date', 'Montant TTC', 'Statut', 'Établi par'];
     const rows = devisFiltres.map(d => [
-      d.numero,
-      d.clientNom,
-      d.typeDevis || d.type,
+      d.numero || '—',
+      d.clientNom || '—',
+      d.typeDevis || d.type || '—',
       formatDatePDF(d.date),
       formatMontant(d.ttc),
-      d.statut,
-      d.etabliPar || 'Utilisateur'
+      d.statut || '—',
+      d.etabliPar || 'SIKA'
     ]);
 
-    const finalY = sikaTable(doc, columns, rows, y, ctx);
-    y = finalY + 10;
+    const finalY = sikaTable(doc, columns, rows, y, ctx, {
+      fitOnePage: true,
+      reserveBottom: 20,
+      columnStyles: {
+        0: { cellWidth: 26, fontStyle: 'bold' },
+        1: { cellWidth: 40 },
+        2: { cellWidth: 24 },
+        3: { cellWidth: 20, halign: 'center' },
+        4: { cellWidth: 30, halign: 'right', fontStyle: 'bold' },
+        5: { cellWidth: 20, halign: 'center' },
+        6: { cellWidth: 30 },
+      },
+    });
+    y = Math.min(finalY + 5, endY - 15);
 
     // Récapitulatif des statuts
     const stats = {
@@ -524,26 +475,39 @@ export default function ListeDevis() {
       ANNULE: devisFiltres.filter(d => d.statut === 'ANNULE').length
     };
 
-    doc.setFontSize(9);
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(27, 42, 74);
-    doc.text('RÉCAPITULATIF PAR STATUT :', MARGE_G, y);
-    y += 6;
+    doc.text(
+      `RÉCAPITULATIF :  Brouillon: ${stats.BROUILLON}  |  En attente: ${stats.EN_ATTENTE}  |  Validé: ${stats.VALIDE}  |  Facturé: ${stats.FACTURE}  |  Annulé: ${stats.ANNULE}`,
+      MARGE_G,
+      y
+    );
+    y += 5;
 
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Brouillon: ${stats.BROUILLON} | En attente: ${stats.EN_ATTENTE} | Validé: ${stats.VALIDE} | Facturé: ${stats.FACTURE} | Annulé: ${stats.ANNULE}`, MARGE_G, y);
-    y += 10;
-
-    // Total général
+    // Total général TTC
     const totalTTC = devisFiltres.reduce((sum, d) => sum + (d.ttc || 0), 0);
     doc.setFillColor(27, 42, 74);
-    doc.rect(MARGE_G, y - 4, PAGE_W - MARGE_G * 2, 12, 'F');
+    doc.rect(MARGE_G, y - 3, CONTENT_W, 9.5, 'F');
     doc.setTextColor(255, 255, 255);
-    doc.setFontSize(12);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('TOTAL GÉNÉRAL TTC :', MARGE_G + 5, y + 4);
-    doc.text(formatMontant(totalTTC) + ' FCFA', PAGE_W - MARGE_G - 5, y + 4, { align: 'right' });
+    doc.text('TOTAL GÉNÉRAL TTC :', MARGE_G + 4, y + 3.2);
+    doc.text(formatMontant(totalTTC) + ' FCFA', PAGE_W - ctx.MARGE_D - 4, y + 3.2, { align: 'right' });
+  };
 
+  const handleExportPDFListe = async () => {
+    const titre = filtreType ? `LISTE DES DEVIS - ${filtreType}` : 'LISTE DES DEVIS';
+    const ctx = await createSikaPDF(titre, { showSignature: false });
+    buildListeDevisPDF(ctx);
+    await finalizeSikaPDF(ctx, `SIKA_Liste_Devis_${new Date().toISOString().split('T')[0]}.pdf`);
+    addLog({ module: 'LISTE_DEVIS', action: 'EXPORT_PDF_LISTE', utilisateur: utilisateurConnecte?.nom || 'Utilisateur' });
+  }
+
+  const handlePrintListe = async () => {
+    const titre = filtreType ? `LISTE DES DEVIS - ${filtreType}` : 'LISTE DES DEVIS';
+    const ctx = await createSikaPDF(titre, { showSignature: false });
+    buildListeDevisPDF(ctx);
     await openPDFForPrint(ctx);
     addLog({ module: 'LISTE_DEVIS', action: 'IMPRESSION_LISTE', utilisateur: utilisateurConnecte?.nom || 'Utilisateur' });
   }

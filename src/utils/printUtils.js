@@ -11,8 +11,8 @@ import { logger } from './logger.js';
 // ─── DIMENSIONS PAGE A4 ─────────────────────────────────────
 const PAGE_W = 210;   // mm
 const PAGE_H = 297;   // mm
-const MARGE_G = 15;   // mm gauche
-const MARGE_D = 15;   // mm droite
+const MARGE_G = 10;   // mm gauche
+const MARGE_D = 10;   // mm droite
 const CONTENT_W = PAGE_W - MARGE_G - MARGE_D;
 
 /**
@@ -46,16 +46,17 @@ async function loadImageAsBase64(imgSrc) {
  * - Numérotation des pages
  * Retourne { doc, startY, endY, ... } où startY = Y de début du contenu
  */
-export async function createSikaPDF(titre = '') {
+export async function createSikaPDF(titre = '', options = {}) {
+  const { showSignature = false } = typeof options === 'boolean' ? { showSignature: options } : options;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-  // Charge les deux images
+  // Charge les images
   let entete, pied, signature;
   try {
     [entete, pied, signature] = await Promise.all([
       loadImageAsBase64(enteteImg),
       loadImageAsBase64(piedImg),
-      loadImageAsBase64(signatureImg).catch(() => null),
+      showSignature ? loadImageAsBase64(signatureImg).catch(() => null) : Promise.resolve(null),
     ]);
   } catch (error) {
     logger.error('Erreur chargement images SIKA:', error);
@@ -76,29 +77,29 @@ export async function createSikaPDF(titre = '') {
       const enteteRatio = entete.w / entete.h;
       const enteteW = CONTENT_W;
       const enteteH = enteteW / enteteRatio;
-      doc.addImage(entete.data, 'PNG', MARGE_G, 5, enteteW, enteteH);
+      doc.addImage(entete.data, 'PNG', MARGE_G, 4, enteteW, enteteH);
 
       // Ligne de séparation bleue sous l'en-tête
       doc.setDrawColor(27, 42, 74);
-      doc.setLineWidth(0.8);
-      doc.line(MARGE_G, 5 + enteteH + 1, PAGE_W - MARGE_D, 5 + enteteH + 1);
+      doc.setLineWidth(0.6);
+      doc.line(MARGE_G, 4 + enteteH + 1, PAGE_W - MARGE_D, 4 + enteteH + 1);
     } else {
       // Fallback: bandeau navy
       doc.setFillColor(27, 42, 74);
-      doc.rect(0, 0, PAGE_W, 25, 'F');
+      doc.rect(0, 0, PAGE_W, 24, 'F');
       doc.setTextColor(255, 255, 255);
-      doc.setFontSize(16);
+      doc.setFontSize(15);
       doc.setFont('helvetica', 'bold');
-      doc.text('SIKA INDUSTRIE', PAGE_W / 2, 15, { align: 'center' });
+      doc.text('SIKA INDUSTRIE', PAGE_W / 2, 14, { align: 'center' });
     }
 
     // Titre du document (centré, sous l'en-tête)
     if (titre && pageNum === 1) {
-      const enteteRenderedH = entete ? (CONTENT_W / (entete.w / entete.h)) : 25;
+      const enteteRenderedH = entete ? (CONTENT_W / (entete.w / entete.h)) : 24;
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
+      doc.setFontSize(12);
       doc.setTextColor(27, 42, 74); // navy #1B2A4A
-      doc.text(titre.toUpperCase(), PAGE_W / 2, 5 + enteteRenderedH + 7, { align: 'center' });
+      doc.text(titre.toUpperCase(), PAGE_W / 2, 4 + enteteRenderedH + 6.5, { align: 'center' });
     }
 
     // ── PIED DE PAGE ─────────────────────────────────────────
@@ -106,10 +107,10 @@ export async function createSikaPDF(titre = '') {
       const piedRatio = pied.w / pied.h;
       const piedW = CONTENT_W;
       const piedH = piedW / piedRatio;
-      const piedY = PAGE_H - piedH - 5;
+      const piedY = PAGE_H - piedH - 4;
 
-      if (signature) {
-        const sigW = 100; // Agrandissement final de la signature (100mm au lieu de 85mm)
+      if (showSignature && signature) {
+        const sigW = 85;
         const sigH = sigW / (signature.w / signature.h);
         const sigX = PAGE_W - MARGE_D - sigW;
         const sigY = piedY - sigH - 2;
@@ -119,7 +120,7 @@ export async function createSikaPDF(titre = '') {
       doc.addImage(pied.data, 'PNG', MARGE_G, piedY, piedW, piedH);
     } else {
       // Fallback: ligne + texte
-      const piedY = PAGE_H - 15;
+      const piedY = PAGE_H - 14;
       doc.setDrawColor(230, 0, 0);
       doc.setLineWidth(0.5);
       doc.line(MARGE_G, piedY, PAGE_W - MARGE_D, piedY);
@@ -130,26 +131,26 @@ export async function createSikaPDF(titre = '') {
 
     // Numéro de page
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(7.5);
     doc.setTextColor(100, 100, 100);
     doc.text(
       `Page ${pageNum} / ${totalPages()}`,
       PAGE_W - MARGE_D,
-      PAGE_H - 3,
+      PAGE_H - 2.5,
       { align: 'right' }
     );
   }
 
   // startY = là où commence le contenu (sous l'en-tête + titre)
   const enteteRatio = entete ? (entete.w / entete.h) : 1;
-  const enteteRenderedH = entete ? (CONTENT_W / enteteRatio) : 25;
-  const startY = 5 + enteteRenderedH + (titre ? 12 : 5);
+  const enteteRenderedH = entete ? (CONTENT_W / enteteRatio) : 24;
+  const startY = 4 + enteteRenderedH + (titre ? 11 : 4);
 
   // endY = là où le contenu doit s'arrêter (avant le pied)
   const piedRatio = pied ? (pied.w / pied.h) : 1;
-  const piedRenderedH = pied ? (CONTENT_W / piedRatio) : 15;
-  const signatureRenderedH = signature ? (100 / (signature.w / signature.h)) : 40;
-  const endY = PAGE_H - piedRenderedH - signatureRenderedH - 10;
+  const piedRenderedH = pied ? (CONTENT_W / piedRatio) : 14;
+  const signatureRenderedH = (showSignature && signature) ? (85 / (signature.w / signature.h)) + 2 : 0;
+  const endY = PAGE_H - piedRenderedH - signatureRenderedH - 7;
 
   return {
     doc,
@@ -234,32 +235,62 @@ export async function finalizeSikaPDF(ctx, filename, user = null) {
 }
 
 /**
- * Génère un tableau autoTable avec style SIKA
+ * Génère un tableau autoTable avec style SIKA (calibré pour tenir sur A4)
  */
-export function sikaTable(doc, columns, rows, startY, ctx) {
+export function sikaTable(doc, columns, rows, startY, ctx, options = {}) {
+  const {
+    fitOnePage = false,
+    reserveBottom = 0,
+    columnStyles = {},
+    fontSize: customFontSize,
+    cellPadding: customPadding,
+  } = options;
+
+  let fontSize = customFontSize ?? 8;
+  let cellPadding = customPadding ?? 2;
+  let headFontSize = 8.5;
+
+  if (fitOnePage && rows.length > 0) {
+    const availH = Math.max(40, ctx.endY - startY - reserveBottom);
+    const headerH = 7.5;
+    const maxRowH = (availH - headerH) / rows.length;
+    if (maxRowH < 6.5) {
+      // Adapter dynamiquement la taille de police et le padding pour tenir sur 1 seule page A4
+      fontSize = Math.max(5.5, Math.min(8, (maxRowH - 1.2) / 0.42));
+      cellPadding = Math.max(0.6, Math.min(2, (maxRowH - fontSize * 0.42) / 2));
+      headFontSize = Math.max(6.2, Math.min(8.5, fontSize + 0.5));
+    }
+  }
+
+  const bottomMargin = ctx.piedRenderedH + (ctx.signatureRenderedH || 0) + 6;
+
   autoTable(doc, {
     startY,
-    margin: { left: ctx.MARGE_G, right: ctx.MARGE_D, bottom: ctx.piedRenderedH + (ctx.signatureRenderedH || 30) + 10 },
+    margin: { left: ctx.MARGE_G, right: ctx.MARGE_D, bottom: bottomMargin },
     head: [columns],
     body: rows,
+    rowPageBreak: 'avoid',
     styles: {
-      fontSize: 8,
-      cellPadding: 2.5,
+      fontSize,
+      cellPadding,
       font: 'helvetica',
       textColor: [27, 42, 74],
       lineColor: [200, 200, 208],
-      lineWidth: 0.3,
+      lineWidth: 0.25,
+      overflow: fitOnePage ? 'ellipsize' : 'linebreak',
+      valign: 'middle',
     },
     headStyles: {
       fillColor: [27, 42, 74],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 8.5,
+      fontSize: headFontSize,
+      cellPadding: Math.max(1.2, cellPadding),
     },
     alternateRowStyles: {
       fillColor: [232, 236, 244],
     },
-    columnStyles: {},
+    columnStyles,
     didDrawPage: () => {
       // Sur chaque nouvelle page créée par autoTable : en-tête + pied
       ctx.applyHeaderFooter(doc.internal.getCurrentPageInfo().pageNumber);
