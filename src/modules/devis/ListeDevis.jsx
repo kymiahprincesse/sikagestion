@@ -46,6 +46,7 @@ export default function ListeDevis() {
   const [showModalVoir, setShowModalVoir] = useState(false)
   const [showGestionDoublons, setShowGestionDoublons] = useState(false)
   const [vueGroupee, setVueGroupee] = useState(false)
+  const [signatureImpression, setSignatureImpression] = useState(true)
   const [heureOuverture, setHeureOuverture] = useState(null)
   const { utilisateurConnecte } = useAuthStore()
   const { utilisateurs } = useUtilisateursStore()
@@ -548,10 +549,14 @@ export default function ListeDevis() {
   }
 
   const handlePrintDevis = useCallback((devis) => {
-    const templateData = prepareDevisData(devis, clients, utilisateurConnecte);
+    const templateData = prepareDevisData({
+      ...devis,
+      afficherSignature: signatureImpression,
+      signatureActive: signatureImpression
+    }, clients, utilisateurConnecte);
     printDevisHTML(templateData);
     addLog({ module: 'LISTE_DEVIS', action: 'IMPRESSION_DEVIS', utilisateur: utilisateurConnecte?.nom || 'Utilisateur', apres: { numero: devis.numero } });
-  }, [clients, addLog, utilisateurConnecte])
+  }, [clients, addLog, utilisateurConnecte, signatureImpression])
 
   const columns = useMemo(() => [
     {
@@ -772,6 +777,13 @@ export default function ListeDevis() {
             title="Grouper les devis par client et type"
           >
             {vueGroupee ? '📋 Vue Table' : '🗂️ Grouper Client & Type'}
+          </button>
+          <button
+            onClick={() => setSignatureImpression(prev => !prev)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-semibold text-white ${signatureImpression ? 'bg-vert hover:bg-opacity-90' : 'bg-gray-500 hover:bg-opacity-90'}`}
+            title="Activer ou désactiver la signature lors de l'impression et de l'export PDF"
+          >
+            {signatureImpression ? '✍️ Signature : ON' : '✍️ Signature : OFF'}
           </button>
           <div className="flex-1 min-w-[200px]">
             <input

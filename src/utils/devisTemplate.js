@@ -1,6 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
 // SIKA INDUSTRIE — TEMPLATE HTML UNIFIÉ POUR TOUS LES DEVIS
 // ═══════════════════════════════════════════════════════════════
+import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 import { useClientsStore } from '../store/useClientsStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useParametresStore } from '../store/useParametresStore';
@@ -42,8 +44,12 @@ export function generateDevisHTML(data, baseUrl = '') {
     tvaRate = 0.18,
     ttc = 0,
     remise = 0,
-    montantBrut = 0
+    montantBrut = 0,
+    afficherSignature = true,
+    signatureActive = true
   } = data;
+
+  const montrerSignature = (data.afficherSignature !== false) && (data.signatureActive !== false);
 
   let companyName = 'SIKA INDUSTRIE';
   let companyTel = '(225) 07 97 25 25 26';
@@ -186,44 +192,44 @@ export function generateDevisHTML(data, baseUrl = '') {
     const montant = ligne.montant || (ligne.qte * ligne.pu) || 0;
 
     if (hasMlOrPt) {
-      const valMl = (ligne.ml !== undefined && ligne.ml !== null && ligne.ml !== '') ? ligne.ml : '—';
-      const valPt = (ligne.pt !== undefined && ligne.pt !== null && ligne.pt !== '') ? ligne.pt : '—';
+      const valMl = (ligne.ml !== undefined && ligne.ml !== null && ligne.ml !== '') ? ligne.ml : '-';
+      const valPt = (ligne.pt !== undefined && ligne.pt !== null && ligne.pt !== '') ? ligne.pt : '-';
       return `<tr style="background:${bg};">
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:9pt;text-align:center;color:#555;width:24px;">${i + 1}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;">${desig}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:center;font-weight:bold;color:#444;width:40px;">${valMl}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:center;font-weight:bold;color:#444;width:40px;">${valPt}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:center;font-weight:bold;color:#1A3A8F;width:45px;">${fmt(ligne.qte || 0)}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:right;width:95px;">${fmt(ligne.pu || 0)}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:right;font-weight:bold;color:#1A3A8F;width:105px;">${fmt(montant)}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8pt;text-align:center;color:#555;width:24px;">${i + 1}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;">${desig}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:center;font-weight:bold;color:#444;width:38px;">${valMl}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:center;font-weight:bold;color:#444;width:38px;">${valPt}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:center;font-weight:bold;color:#1A3A8F;width:42px;">${fmt(ligne.qte || 0)}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:right;width:90px;">${fmt(ligne.pu || 0)}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:right;font-weight:bold;color:#1A3A8F;width:100px;">${fmt(montant)}</td>
       </tr>`;
     } else {
       return `<tr style="background:${bg};">
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:9pt;text-align:center;color:#555;width:24px;">${i + 1}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;">${desig}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:center;font-weight:bold;color:#1A3A8F;width:45px;">${fmt(ligne.qte || 0)}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:right;width:95px;">${fmt(ligne.pu || 0)}</td>
-        <td style="padding:6px 8px;border:1px solid #e2e8f0;font-size:10pt;text-align:right;font-weight:bold;color:#1A3A8F;width:105px;">${fmt(montant)}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8pt;text-align:center;color:#555;width:24px;">${i + 1}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;">${desig}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:center;font-weight:bold;color:#1A3A8F;width:42px;">${fmt(ligne.qte || 0)}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:right;width:90px;">${fmt(ligne.pu || 0)}</td>
+        <td style="padding:3.5px 6px;border:1px solid #e2e8f0;font-size:8.5pt;text-align:right;font-weight:bold;color:#1A3A8F;width:100px;">${fmt(montant)}</td>
       </tr>`;
     }
-  }).join('') : `<tr><td colspan="${hasMlOrPt ? 7 : 5}" style="text-align:center;color:#999;padding:20px;font-size:10pt;">Aucune ligne</td></tr>`;
+  }).join('') : `<tr><td colspan="${hasMlOrPt ? 7 : 5}" style="text-align:center;color:#999;padding:12px;font-size:8.5pt;">Aucune ligne</td></tr>`;
 
   const tableHeaderHTML = hasMlOrPt ? `
       <tr style="background:#1A3A8F;color:white;">
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:24px;text-align:center;">N°</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9.5pt;text-align:left;">DÉSIGNATION</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:40px;text-align:center;">ML</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:40px;text-align:center;">PT</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:45px;text-align:center;">QTÉ</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:95px;text-align:right;">P.U. (FCFA)</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:105px;text-align:right;">MONTANT (FCFA)</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:24px;text-align:center;">N°</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8.5pt;text-align:left;">DÉSIGNATION</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:38px;text-align:center;">ML</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:38px;text-align:center;">PT</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:42px;text-align:center;">QTÉ</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:90px;text-align:right;">P.U.</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:100px;text-align:right;">MONTANT</th>
       </tr>` : `
       <tr style="background:#1A3A8F;color:white;">
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:24px;text-align:center;">N°</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9.5pt;text-align:left;">DÉSIGNATION</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:45px;text-align:center;">QTÉ</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:95px;text-align:right;">P.U. (FCFA)</th>
-        <th style="padding:6px 8px;border:1px solid #1A3A8F;font-size:9pt;width:105px;text-align:right;">MONTANT (FCFA)</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:24px;text-align:center;">N°</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8.5pt;text-align:left;">DÉSIGNATION</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:42px;text-align:center;">QTÉ</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:90px;text-align:right;">P.U.</th>
+        <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:100px;text-align:right;">MONTANT</th>
       </tr>`;
 
   return `<!DOCTYPE html>
@@ -246,7 +252,7 @@ export function generateDevisHTML(data, baseUrl = '') {
     /* ── Body ── */
     html, body {
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 10pt;
+      font-size: 8.5pt;
       color: #222;
       background: #fff;
       width: 100%;
@@ -255,7 +261,7 @@ export function generateDevisHTML(data, baseUrl = '') {
     /* ── Page A4 ── */
     @page {
       size: A4 portrait;
-      margin: 10mm 10mm 10mm 10mm;
+      margin: 6mm 10mm 6mm 10mm;
     }
 
     /* ── Conteneur ── */
@@ -264,16 +270,21 @@ export function generateDevisHTML(data, baseUrl = '') {
       max-width: 190mm;
       margin: 0 auto;
       background: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
 
     /* ── Aperçu écran : feuille blanche sur fond gris ── */
     @media screen {
-      html, body { background: #b0b0b0; min-height: 100vh; padding: 24px 0; }
+      html, body { background: #555; min-height: 100vh; padding: 20px 0; }
       .page {
         background: #fff;
-        box-shadow: 0 6px 32px rgba(0,0,0,0.28);
-        padding: 10mm 10mm 10mm 10mm;
+        box-shadow: 0 4px 25px rgba(0,0,0,0.3);
+        padding: 8mm 10mm 6mm 10mm;
         margin: 0 auto;
+        min-height: 282mm;
+        max-width: 205mm;
       }
       .no-print-bar {
         position: sticky;
@@ -281,43 +292,43 @@ export function generateDevisHTML(data, baseUrl = '') {
         z-index: 999;
         background: #1A3A8F;
         color: white;
-        padding: 10px 20px;
+        padding: 8px 18px;
         display: flex;
         align-items: center;
         gap: 16px;
-        margin-bottom: 20px;
+        margin-bottom: 12px;
         box-shadow: 0 2px 8px rgba(0,0,0,0.3);
       }
     }
 
-    /* ── Impression ── */
+    /* ── Impression : 100% calibré pour tenir sur 1 seule feuille A4 sans page blanche ── */
     @media print {
       @page {
         size: A4 portrait;
-        margin: 12mm 15mm 28mm 15mm;
+        margin: 6mm 10mm 6mm 10mm;
       }
       html, body {
         background: #fff !important;
         padding: 0 !important;
         margin: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
       }
       .page {
         box-shadow: none !important;
-        padding: 0 !important; /* Marges gérées proprement par @page */
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
         max-width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
       }
       .no-print-bar { display: none !important; }
-      
-      .page-footer {
-        display: block !important;
-        position: fixed;
-        bottom: 0 !important; /* Position fixée au bord inférieur (gérée avec @page margin) */
-        left: 15mm !important;  /* Aligné avec les marges gauche/droite */
-        right: 15mm !important;
-        width: calc(100% - 30mm) !important;
-        background: #fff;
-        z-index: 9999;
-      }
     }
 
     /* ── Tables ── */
@@ -327,18 +338,14 @@ export function generateDevisHTML(data, baseUrl = '') {
     .section-title {
       background: #1A3A8F !important;
       color: white !important;
-      font-size: 9pt;
+      font-size: 8pt;
       font-weight: bold;
-      padding: 5px 10px;
+      padding: 3px 8px;
       text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-top: 10px;
+      letter-spacing: 0.5px;
     }
 
-    /* ── Espace signature ── */
-    .sig-space { height: 55px; border-bottom: 2px solid #1A3A8F; }
-
-    /* ── Sauts de page propres ── */
+    /* ── Sauts de page stricts évités ── */
     tr { page-break-inside: avoid; break-inside: avoid; }
     thead { display: table-header-group; }
 
@@ -350,17 +357,17 @@ export function generateDevisHTML(data, baseUrl = '') {
       transform: translate(-50%, -50%) rotate(-35deg);
       z-index: 1000;
       color: #dc3545;
-      font-size: 60pt;
+      font-size: 50pt;
       font-weight: bold;
       text-transform: uppercase;
-      letter-spacing: 8px;
-      opacity: 0.14;
+      letter-spacing: 6px;
+      opacity: 0.12;
       pointer-events: none;
       text-align: center;
       white-space: nowrap;
-      border: 6px solid #dc3545;
-      padding: 20px 50px;
-      border-radius: 20px;
+      border: 5px solid #dc3545;
+      padding: 15px 40px;
+      border-radius: 16px;
     }
 
     /* ── Numéros de page ── */
@@ -370,153 +377,204 @@ export function generateDevisHTML(data, baseUrl = '') {
     /* ── Pied de page (Écran & Impression) ── */
     .page-footer {
       width: 100%;
-      margin-top: 30px;
+      margin-top: auto;
     }
-    
-
     
     .footer-img {
       width: 100%;
       display: block;
+      margin: 0 auto;
     }
 
     /* ── Image entête ── */
-    .header-img { width: 100%; display: block; margin-bottom: 0; }
+    .header-img {
+      width: 100%;
+      display: block;
+      margin: 0 auto 5px auto;
+    }
   </style>
 </head>
 <body>
 
   <!-- ══ BARRE BOUTON (écran seulement) ══ -->
   <div class="no-print-bar">
-    <button onclick="window.print()" style="background:#1A3A8F;color:white;border:none;padding:8px 28px;font-size:10pt;font-weight:bold;border-radius:5px;cursor:pointer;">
-      &#128424; Imprimer / Enregistrer PDF
+    <button onclick="imprimerDevis()" style="background:#1A3A8F;color:white;border:none;padding:8px 18px;font-size:10pt;font-weight:bold;border-radius:5px;cursor:pointer;">
+      &#128424; Imprimer
     </button>
-    <span style="font-size:9pt;opacity:0.85;">Raccourci clavier : Ctrl + P</span>
-    <span style="margin-left:auto;font-size:9pt;opacity:0.7;">DEVIS ${reference} &mdash; ${type || 'SIKA INDUSTRIE'}</span>
+    <button id="btn-save-pdf" onclick="enregistrerPDF()" style="background:#E60000;color:white;border:none;padding:8px 18px;font-size:10pt;font-weight:bold;border-radius:5px;cursor:pointer;">
+      &#128196; Enregistrer en PDF (Email)
+    </button>
+    <button id="btn-toggle-sig" onclick="toggleSignaturePrint()" style="background:${montrerSignature ? '#008080' : '#6c757d'};color:white;border:none;padding:8px 16px;font-size:9pt;font-weight:bold;border-radius:5px;cursor:pointer;">
+      ${montrerSignature ? '✍️ Signature : Activée' : '✍️ Signature : Désactivée'}
+    </button>
+    <span style="font-size:8.5pt;opacity:0.85;">Raccourci : Ctrl + P</span>
+    <span style="margin-left:auto;font-size:8.5pt;opacity:0.8;">DEVIS ${reference} &mdash; ${type || 'SIKA INDUSTRIE'}</span>
   </div>
+
+  <script>
+    function fitSinglePageA4() {
+      var page = document.querySelector('.page');
+      var sigImg = document.querySelector('#sika-signature-block img');
+      if (!page) return;
+      page.style.zoom = '1';
+      if (sigImg) sigImg.style.height = '185px';
+      var maxA4Px = 1040;
+      var h = page.scrollHeight;
+      if (h > maxA4Px && h <= 1450) {
+        if (sigImg) sigImg.style.height = '115px';
+        h = page.scrollHeight;
+        if (h > maxA4Px) {
+          var ratio = Math.max(0.72, (maxA4Px - 8) / h);
+          page.style.zoom = ratio.toFixed(3);
+        }
+      }
+    }
+    window.addEventListener('beforeprint', fitSinglePageA4);
+    function imprimerDevis() {
+      fitSinglePageA4();
+      window.print();
+    }
+    function enregistrerPDF() {
+      var btn = document.getElementById('btn-save-pdf');
+      if (window.opener && typeof window.opener.__sikaExportDevisPDF === 'function') {
+        if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Génération PDF...'; }
+        fitSinglePageA4();
+        window.opener.__sikaExportDevisPDF(document, '${(reference || 'DEVIS').replace(/[^a-zA-Z0-9_-]/g, '_')}')
+          .finally(function() {
+            if (btn) { btn.disabled = false; btn.innerHTML = '&#128196; Enregistrer en PDF (Email)'; }
+          });
+      } else {
+        imprimerDevis();
+      }
+    }
+    function toggleSignaturePrint() {
+      var sig = document.getElementById('sika-signature-block');
+      var btn = document.getElementById('btn-toggle-sig');
+      if (!sig) return;
+      if (sig.style.display === 'none' || sig.style.display === '') {
+        sig.style.display = 'block';
+        if (btn) {
+          btn.innerHTML = '✍️ Signature : Activée';
+          btn.style.background = '#008080';
+        }
+      } else {
+        sig.style.display = 'none';
+        if (btn) {
+          btn.innerHTML = '✍️ Signature : Désactivée';
+          btn.style.background = '#6c757d';
+        }
+      }
+      fitSinglePageA4();
+    }
+  </script>
 
 ${draftWatermark}
 
 <div class="page">
-  <table style="width: 100%; border: none; margin: 0; padding: 0;">
-    <thead><tr><td style="border: none; height: 0;"></td></tr></thead>
-    <tbody><tr><td style="border: none; padding: 0;">
-  <!-- ══ ENTÊTE IMAGE SIKA — page 1 uniquement ══ -->
-  <img class="header-img" src="${baseUrl}/entete-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
+  <div class="content-flow">
+    <!-- ══ ENTÊTE IMAGE SIKA (NOUVEAU FICHIER) ══ -->
+    <img class="header-img" src="${baseUrl}/entete-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
 
-  <!-- ══ BANDEAU DEVIS ══ -->
-  <div style="background: #1A3A8F; color: white; margin-bottom: 15px; border-radius: 6px; border-left: 6px solid #E30613; padding: 12px 20px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-    <div style="font-size: 18pt; font-weight: bold; letter-spacing: 1px; margin-bottom: 6px; text-transform: uppercase;">
-      DEVIS ${formattedRef}
+    <!-- ══ BANDEAU DEVIS COMPACT ══ -->
+    <div style="background: #1A3A8F; color: white; margin-bottom: 6px; border-radius: 4px; border-left: 6px solid #E30613; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between;">
+      <div style="font-size: 16pt; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
+        DEVIS ${formattedRef}
+      </div>
+      <div style="font-size: 8.5pt; font-weight: normal; opacity: 0.95;">
+        <span>Abidjan, le ${fmtDate(infos.date)}</span>
+        <span style="margin: 0 8px; color: #E30613;">&bull;</span>
+        <span>Validit&#233; : ${infos.validite || '30 jours'}</span>
+      </div>
     </div>
-    <div style="font-size: 10.5pt; font-weight: normal;">
-      <span style="opacity: 0.95;">Abidjan, le ${fmtDate(infos.date)}</span>
-      <span style="margin: 0 12px; color: #E30613;">&bull;</span>
-      <span style="opacity: 0.95;">Validit&#233; : ${infos.validite || '30 jours'}</span>
+
+    <!-- ══ BLOCS CLIENT + INFOS COMPACTS ══ -->
+    <table width="100%" style="margin-bottom: 5px; border: 1px solid #cbd5e1; font-size: 8pt;">
+      <tr>
+        <td width="50%" style="vertical-align: top; border-right: 1px solid #cbd5e1; padding: 0;">
+          <div class="section-title">Client</div>
+          <table width="100%" style="padding: 2px 6px;">
+            <tr><td style="padding: 1px 6px; font-size: 9.5pt; font-weight: bold; color: #1A3A8F;">${client.nom || client.entreprise || '-'}</td></tr>
+            ${client.raisonSociale && client.raisonSociale !== client.nom ? `<tr><td style="padding: 0.5px 6px; font-size: 7.5pt; color: #666;">${client.raisonSociale}</td></tr>` : ''}
+            ${client.secteur ? `<tr><td style="padding: 0.5px 6px; font-size: 7.5pt; color: #777;">Secteur : <b>${client.secteur}</b></td></tr>` : ''}
+            ${client.adresse || client.site || client.ville ? `<tr><td style="padding: 1px 6px; font-size: 7.5pt; color: #444;">&#128205; ${[client.adresse || client.site, client.ville, client.pays].filter(Boolean).join(', ')}</td></tr>` : ''}
+            ${client.interlocuteur ? `<tr><td style="padding: 1px 6px; font-size: 7.5pt; color: #444;">&#128100; Contact : <b>${client.interlocuteur}</b></td></tr>` : ''}
+            ${infos.demandePar ? `<tr><td style="padding: 1px 6px; font-size: 7.5pt; color: #444;">&#128100; &Agrave; la demande de : <b>${infos.demandePar}</b></td></tr>` : ''}
+            ${client.telephone ? `<tr><td style="padding: 0.5px 6px; font-size: 7.5pt; color: #444;">&#128222; ${client.telephone}</td></tr>` : ''}
+            ${client.email ? `<tr><td style="padding: 0.5px 6px; font-size: 7.5pt; color: #444;">&#9993; ${client.email}</td></tr>` : ''}
+          </table>
+        </td>
+        <td width="50%" style="vertical-align: top; padding: 0;">
+          <div class="section-title">Informations du devis</div>
+          <table width="100%" style="padding: 2px 6px; font-size: 7.5pt;">
+            <tr><td style="padding: 1px 6px;"><b style="color: #1A3A8F; display: inline-block; width: 85px;">R&#233;f&#233;rence :</b> <b>${reference}</b></td></tr>
+            <tr><td style="padding: 1px 6px;"><b style="color: #1A3A8F; display: inline-block; width: 85px;">Date :</b> ${fmtDate(infos.date)}</td></tr>
+            <tr><td style="padding: 1px 6px;"><b style="color: #1A3A8F; display: inline-block; width: 85px;">Validit&#233; :</b> ${infos.validite || '30 jours'}</td></tr>
+            <tr><td style="padding: 1px 6px;"><b style="color: #1A3A8F; display: inline-block; width: 85px;">&#201;tabli par :</b> ${infos.etabliPar || 'SIKA INDUSTRIE'}</td></tr>
+            <tr><td style="padding: 1px 6px;"><b style="color: #1A3A8F; display: inline-block; width: 85px;">T&#233;l :</b> ${infos.tel || '(225) 07 97 25 25 26'}</td></tr>
+            ${infos.demandePar ? `<tr><td style="padding: 1px 6px;"><b style="color: #1A3A8F; display: inline-block; width: 85px;">&Agrave; la demande :</b> ${infos.demandePar}</td></tr>` : ''}
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- ══ OBJET COMPACT ══ -->
+    <div style="margin-bottom: 5px; border-left: 3.5px solid #1A3A8F; background: #f0f4ff; padding: 2.5px 8px;">
+      <span style="font-size: 7.5pt; font-weight: bold; color: #1A3A8F; text-transform: uppercase; margin-right: 6px;">Objet :</span>
+      <span style="font-size: 8pt; color: #222; font-weight: bold;">${objet || 'Prestations industrielles et métallurgiques'}</span>
     </div>
+
+    <!-- ══ SPÉCIFICATIONS TECHNIQUES ══ -->
+    ${specsHTML}
+
+    <!-- ══ TABLEAU DES PRESTATIONS ══ -->
+    <table width="100%" style="border: 1px solid #1A3A8F; margin-bottom: 0;">
+      <thead>
+        ${tableHeaderHTML}
+      </thead>
+      <tbody>${lignesHTML}</tbody>
+    </table>
+
+    <!-- ══ RÉCAPITULATIF FINANCIER COMPACT ══ -->
+    <table width="100%" style="border: 1px solid #cbd5e1; border-top: none; margin-bottom: 5px; font-size: 8pt;">
+      ${montantBrut > 0 && remise > 0 ? `
+      <tr style="background: #ffffff;">
+        <td style="padding: 2px 8px; border: 1px solid #cbd5e1; color: #555;">Remise commerciale accord&#233;e</td>
+        <td style="padding: 2px 8px; border: 1px solid #cbd5e1; font-weight: bold; text-align: right; color: #555;">&#8722; ${fmt(remise)}</td>
+      </tr>` : ''}
+      <tr style="background: #E8ECF4;">
+        <td style="padding: 2.5px 8px; border: 1px solid #cbd5e1; font-weight: bold; color: #1A3A8F;">Montant Hors Taxes (HT)</td>
+        <td style="padding: 2.5px 8px; border: 1px solid #cbd5e1; font-weight: bold; text-align: right; color: #E60000;">${fmt(montantHT)}</td>
+      </tr>
+      ${tva > 0 ? `
+      <tr style="background: #ffffff;">
+        <td style="padding: 2px 8px; border: 1px solid #cbd5e1; color: #555;">TVA appliqu&#233;e &#8212; taux ${Math.round(tvaRate * 100)}%</td>
+        <td style="padding: 2px 8px; border: 1px solid #cbd5e1; font-weight: bold; text-align: right; color: #E60000;">${fmt(tva)}</td>
+      </tr>` : ''}
+      <tr style="background: #1A3A8F; color: white;">
+        <td style="padding: 3.5px 8px; border: 1px solid #1A3A8F; font-size: 8.5pt; font-weight: bold;">MONTANT TOTAL &#192; PAYER (TTC)</td>
+        <td style="padding: 3.5px 8px; border: 1px solid #1A3A8F; font-size: 9.5pt; font-weight: bold; text-align: right;">${fmt(ttc)} FCFA</td>
+      </tr>
+    </table>
+
+    <!-- ══ NOTES / OBSERVATIONS ══ -->
+    ${notes ? `
+    <table width="100%" style="margin-bottom: 5px; border: 1px solid #cbd5e1; background: #fafafa; table-layout: fixed;">
+      <tr><td style="padding: 2px 6px; font-size: 7pt; font-weight: bold; color: #1A3A8F; text-transform: uppercase; border-bottom: 1px solid #cbd5e1;">Notes / Observations</td></tr>
+      <tr><td style="padding: 2.5px 6px; font-size: 7.5pt; color: #333; line-height: 1.3; white-space: pre-wrap; word-break: break-word;">${notes}</td></tr>
+    </table>` : ''}
   </div>
 
-  <!-- ══ BLOCS CLIENT + INFOS ══ -->
-  <table width="100%" style="margin-bottom:10px;border:1px solid #e2e8f0;">
-    <tr>
-      <td width="52%" style="vertical-align:top;border-right:1px solid #e2e8f0;">
-        <div class="section-title">Client</div>
-        <table width="100%" style="padding:6px 8px;">
-          <tr><td style="padding:3px 8px;font-size:12pt;font-weight:bold;color:#1A3A8F;">${client.nom || client.entreprise || '—'}</td></tr>
-          ${client.raisonSociale && client.raisonSociale !== client.nom ? `<tr><td style="padding:1px 8px;font-size:8pt;color:#666;">${client.raisonSociale}</td></tr>` : ''}
-          ${client.secteur ? `<tr><td style="padding:1px 8px;font-size:8pt;color:#888;">Secteur : <b>${client.secteur}</b></td></tr>` : ''}
-          ${client.adresse || client.site || client.ville ? `<tr><td style="padding:2px 8px;font-size:8pt;color:#444;">&#128205; ${[client.adresse || client.site, client.ville, client.pays].filter(Boolean).join(', ')}</td></tr>` : ''}
-          ${client.interlocuteur ? `<tr><td style="padding:2px 8px;font-size:8.5pt;color:#444;">&#128100; Contact : <b>${client.interlocuteur}</b></td></tr>` : ''}
-          ${infos.demandePar ? `<tr><td style="padding:2px 8px;font-size:8.5pt;color:#444;">&#128100; À la demande de : <b>${infos.demandePar}</b></td></tr>` : ''}
-          ${client.telephone ? `<tr><td style="padding:1px 8px;font-size:8pt;color:#444;">&#128222; ${client.telephone}</td></tr>` : ''}
-          ${client.email ? `<tr><td style="padding:1px 8px;font-size:8pt;color:#444;">&#9993; ${client.email}</td></tr>` : ''}
-        </table>
-      </td>
-      <td width="48%" style="vertical-align:top;">
-        <div class="section-title">Informations du devis</div>
-        <table width="100%" style="padding:6px 8px;">
-          <tr><td style="padding:2px 8px;font-size:9pt;"><b style="color:#1A3A8F;display:inline-block;width:95px;">R&#233;f&#233;rence :</b> <b>${reference}</b></td></tr>
-          <tr><td style="padding:2px 8px;font-size:9pt;"><b style="color:#1A3A8F;display:inline-block;width:95px;">Date :</b> ${fmtDate(infos.date)}</td></tr>
-          <tr><td style="padding:2px 8px;font-size:9pt;"><b style="color:#1A3A8F;display:inline-block;width:95px;">Validit&#233; :</b> ${infos.validite || '30 jours'}</td></tr>
-          <tr><td style="padding:2px 8px;font-size:9pt;"><b style="color:#1A3A8F;display:inline-block;width:95px;">&#201;tabli par :</b> ${infos.etabliPar || 'SIKA INDUSTRIE'}</td></tr>
-          <tr><td style="padding:2px 8px;font-size:9pt;"><b style="color:#1A3A8F;display:inline-block;width:95px;">T&#233;l :</b> ${infos.tel || '(225) 07 97 25 25 26'}</td></tr>
-          ${infos.demandePar ? `<tr><td style="padding:2px 8px;font-size:9pt;"><b style="color:#1A3A8F;display:inline-block;width:95px;">À la demande de :</b> ${infos.demandePar}</td></tr>` : ''}
-        </table>
-      </td>
-    </tr>
-  </table>
-
-  <!-- ══ OBJET ══ -->
-  <table width="100%" style="margin-bottom:10px;border-left:4px solid #1A3A8F;background:#f0f4ff;">
-    <tr><td style="padding:4px 10px;font-size:8pt;font-weight:bold;color:#1A3A8F;text-transform:uppercase;letter-spacing:1px;">Objet du devis</td></tr>
-    <tr><td style="padding:4px 10px 8px;font-size:10pt;color:#222;font-weight:bold;">${objet || '____________________________________________________________________________________'}</td></tr>
-  </table>
-
-  <!-- ══ SPÉCIFICATIONS TECHNIQUES ══ -->
-  ${specsHTML}
-
-  <!-- ══ TABLEAU DES PRESTATIONS ══ -->
-  <table width="100%" style="border:1px solid #1A3A8F;margin-bottom:0;">
-    <thead>
-      ${tableHeaderHTML}
-    </thead>
-    <tbody>${lignesHTML}</tbody>
-  </table>
-
-  <!-- ══ RÉCAPITULATIF FINANCIER ══ -->
-  <table width="100%" style="border:1px solid #e2e8f0;border-top:none;margin-bottom:10px;">
-    ${montantBrut > 0 && remise > 0 ? `
-    <tr style="background:#ffffff;">
-      <td style="padding:5px 12px;border:1px solid #e2e8f0;font-size:9pt;color:#555;">
-        Remise commerciale accord&#233;e
-      </td>
-      <td style="padding:5px 12px;border:1px solid #e2e8f0;font-size:9pt;font-weight:bold;text-align:right;color:#555;">&#8722; ${fmt(remise)} FCFA</td>
-    </tr>` : ''}
-    <tr style="background:#E8ECF4;">
-      <td style="padding:6px 12px;border:1px solid #e2e8f0;font-size:9pt;font-weight:bold;color:#1A3A8F;">
-        Montant Hors Taxes (HT) <span style="font-size:8pt;font-weight:normal;color:#666;">&#8212; base imposable</span>
-      </td>
-      <td style="padding:6px 12px;border:1px solid #e2e8f0;font-size:9pt;font-weight:bold;text-align:right;color:#E60000;">${fmt(montantHT)} FCFA</td>
-    </tr>
-    ${tva > 0 ? `
-    <tr style="background:#ffffff;">
-      <td style="padding:5px 12px;border:1px solid #e2e8f0;font-size:9pt;color:#555;">
-        TVA appliqu&#233;e &#8212; taux ${Math.round(tvaRate * 100)}% <span style="font-size:8pt;color:#aaa;">(taxe sur la valeur ajout&#233;e)</span>
-      </td>
-      <td style="padding:5px 12px;border:1px solid #e2e8f0;font-size:9pt;font-weight:bold;text-align:right;color:#E60000;">${fmt(tva)} FCFA</td>
-    </tr>` : ''}
-    <tr style="background:#1A3A8F;color:white;">
-      <td style="padding:8px 12px;border:1px solid #1A3A8F;font-size:11pt;font-weight:bold;">
-        MONTANT TOTAL &#192; PAYER (TTC)
-        <div style="font-size:8pt;font-weight:normal;opacity:0.75;margin-top:2px;">Toutes taxes comprises &#8212; net &#224; r&#233;gler</div>
-      </td>
-      <td style="padding:8px 12px;border:1px solid #1A3A8F;font-size:12pt;font-weight:bold;text-align:right;">${fmt(ttc)} FCFA</td>
-    </tr>
-
-  </table>
-
-  <!-- ══ NOTES / OBSERVATIONS ══ -->
-  ${notes ? `
-  <table width="100%" style="margin-bottom:10px;border:1px solid #e2e8f0;background:#fafafa;table-layout:fixed;">
-    <tr><td style="padding:4px 10px;font-size:8pt;font-weight:bold;color:#1A3A8F;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #e2e8f0;">Notes / Observations</td></tr>
-    <tr><td style="padding:6px 10px;font-size:9pt;color:#333;line-height:1.6;white-space:pre-wrap;word-break:break-word;overflow-wrap:break-word;">${notes}</td></tr>
-  </table>` : ''}
-
-
-
-  <!-- Fermeture du wrapper global pour l'impression -->
-    </td></tr></tbody>
-    <tfoot><tr><td style="border: none;">
-      <div style="height: 75mm;"></div> <!-- Espace réservé pour la signature et le pied de page -->
-    </td></tr></tfoot>
-  </table>
-
-  <!-- ══ PIED DE PAGE UNIQUE ET AUTOMATIQUE ══ -->
-  <div class="page-footer" id="page-footer">
-    <div style="text-align: right; padding-right: 35px; margin-bottom: 5px;">
-      <img src="${baseUrl}/signature.jpg" alt="Signature" style="height: 190px; width: auto;" onerror="this.style.display='none'"/>
+  <!-- ══ BLOC BAS : SIGNATURE & PIED DE PAGE ══ -->
+  <div style="margin-top: auto; padding-top: 4px;">
+    <!-- ══ SIGNATURE DIRECTION AGRANDIE ET BIEN VISIBLE ══ -->
+    <div id="sika-signature-block" style="text-align: right; padding-right: 35px; margin-bottom: 4px; display: ${montrerSignature ? 'block' : 'none'};">
+      <img src="${baseUrl}/signature.jpg" alt="Signature SIKA INDUSTRIE" style="height: 185px; max-height: 195px; width: auto; object-fit: contain; display: inline-block;" onerror="this.style.display='none'"/>
     </div>
-    <img class="footer-img" src="${baseUrl}/pied-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
+
+    <!-- ══ PIED DE PAGE SIKA (NOUVEAU FICHIER BIEN CENTRÉ) ══ -->
+    <div style="width: 100%; text-align: center;">
+      <img class="footer-img" src="${baseUrl}/pied-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
+    </div>
   </div>
 
 </div>
@@ -607,9 +665,9 @@ export function prepareDevisData(devisData, clients, utilisateur = {}) {
       signature_client: devisData.signature_client || null,
       date_signature: devisData.date_signature || null,
     client: {
-        nom: client.nom || client.entreprise || devisData.clientNom || 'â€”',
-        interlocuteur: devisData.demandePar || client.contactNom || client.interlocuteur || 'â€”',
-        adresse: client.adresse || 'â€”',
+        nom: client.nom || client.entreprise || devisData.clientNom || '',
+        interlocuteur: devisData.demandePar || client.contactNom || client.interlocuteur || '',
+        adresse: client.adresse || '',
         telephone: client.telephone || client.contactTelephone || '',
         email: client.email || client.contactEmail || '',
         raisonSociale: client.raisonSociale || '',
@@ -629,7 +687,9 @@ export function prepareDevisData(devisData, clients, utilisateur = {}) {
     remise,
     montantHT,
     tva,
-    ttc
+    ttc,
+    afficherSignature: devisData.afficherSignature !== false,
+    signatureActive: devisData.signatureActive !== false
   };
 }
 
@@ -640,6 +700,39 @@ export function prepareDevisData(devisData, clients, utilisateur = {}) {
 export function printDevisHTML(data) {
   const baseUrl = window.location.origin;
   const html = generateDevisHTML(data, baseUrl);
+
+  // Exposer l'export PDF direct sur window pour la fenêtre d'aperçu
+  window.__sikaExportDevisPDF = async (targetDoc, filePrefix = 'DEVIS') => {
+    try {
+      const pageEl = targetDoc.querySelector('.page');
+      if (!pageEl) return;
+      const canvas = await html2canvas(pageEl, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+      });
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      const pageH = 297;
+      const margin = 6;
+      const maxW = pageW - margin * 2;
+      const maxH = pageH - margin * 2;
+      let renderW = maxW;
+      let renderH = (canvas.height * renderW) / canvas.width;
+      if (renderH > maxH) {
+        renderH = maxH;
+        renderW = (canvas.width * renderH) / canvas.height;
+      }
+      const x = (pageW - renderW) / 2;
+      pdf.addImage(imgData, 'JPEG', x, margin, renderW, renderH);
+      pdf.save(`DEVIS_${filePrefix}.pdf`);
+    } catch (err) {
+      console.error('Erreur export PDF:', err);
+      targetDoc.defaultView?.print();
+    }
+  };
   
   // Ouvrir dans une nouvelle fenêtre vide (sans URL blob) pour éviter d'afficher le lien blob:https://...
   const win = window.open('', '_blank');
