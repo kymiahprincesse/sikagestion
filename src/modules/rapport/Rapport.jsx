@@ -289,7 +289,7 @@ export default function Rapport() {
               <thead style={{ backgroundColor: 'var(--color-surface-muted)' }}>
                 <tr>
                   {['Facture', 'Client', 'Montant TTC', 'Payé', 'Reste', 'Échéance'].map(h => (
-                    <th key={h} className="text-left px-4 py-2 text-xs font-semibold uppercase" style={{ color: 'var(--color-primary)' }}>{h}</th>
+                    <th key={h} className="text-left px-2.5 py-2 text-xs font-semibold uppercase whitespace-nowrap" style={{ color: 'var(--color-primary)' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -301,12 +301,12 @@ export default function Rapport() {
                     : 0
                   return (
                     <tr key={f.id} style={{ backgroundColor: i % 2 === 0 ? '#fff' : '#F8F9FC' }}>
-                      <td className="px-4 py-2 font-medium" style={{ color: 'var(--color-primary)' }}>{f.numero || `#${f.id}`}</td>
-                      <td className="px-4 py-2" style={{ color: 'var(--color-secondary)' }}>{f.clientNom || '—'}</td>
-                      <td className="px-4 py-2">{formatFCFA(f.montantTTC)}</td>
-                      <td className="px-4 py-2 text-green-600">{formatFCFA(f.montantPaye || 0)}</td>
-                      <td className="px-4 py-2 font-bold" style={{ color: 'var(--color-accent)' }}>{formatFCFA(reste)}</td>
-                      <td className="px-4 py-2">
+                      <td className="px-2.5 py-2 font-medium whitespace-nowrap" style={{ color: 'var(--color-primary)' }}>{f.numero || `#${f.id}`}</td>
+                      <td className="px-2.5 py-2" style={{ color: 'var(--color-secondary)' }}>{f.clientNom || '—'}</td>
+                      <td className="px-2.5 py-2 whitespace-nowrap">{formatFCFA(f.montantTTC)}</td>
+                      <td className="px-2.5 py-2 text-green-600 whitespace-nowrap">{formatFCFA(f.montantPaye || 0)}</td>
+                      <td className="px-2.5 py-2 font-bold whitespace-nowrap" style={{ color: 'var(--color-accent)' }}>{formatFCFA(reste)}</td>
+                      <td className="px-2.5 py-2">
                         <span className="text-xs px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: 'var(--color-accent)' }}>
                           +{joursRetard}j
                         </span>

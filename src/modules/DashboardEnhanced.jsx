@@ -140,13 +140,13 @@ export default function DashboardEnhanced() {
         </div>
       </div>
 
-            {/* SYNTH�SE INTELLIGENTE */}
+            {/* SYNTHÈSE INTELLIGENTE */}
       <div className="glass-panel p-6 rounded-xl shadow-lg mb-6 border-l-4" style={{ borderColor: 'var(--color-accent)', background: 'linear-gradient(to right, rgba(230,0,0,0.05), transparent)' }}>
         <h3 className="text-xl font-bold flex items-center gap-2" style={{ color: 'var(--color-primary)' }}>
-          <span className="text-2xl">?</span> Synth�se Intelligente de la Semaine
+          <span className="text-2xl">?</span> Synthèse Intelligente de la Semaine
         </h3>
         <p className="text-slate-600 mt-2 text-sm">
-          F�licitations, vos indicateurs sont stables. Vous avez <strong>{statsFactures.impayees} factures en attente</strong> de paiement. La priorit� aujourd'hui est de suivre les <strong>{statsAO.aChiffrer} appels d'offres</strong> en cours pour maximiser le Chiffre d'Affaires du mois.
+          Félicitations, vos indicateurs sont stables. Vous avez <strong>{statsFactures.impayees} factures en attente</strong> de paiement. La priorité aujourd'hui est de suivre les <strong>{statsAO.aChiffrer} appels d'offres</strong> en cours pour maximiser le Chiffre d'Affaires du mois.
         </p>
       </div>
 

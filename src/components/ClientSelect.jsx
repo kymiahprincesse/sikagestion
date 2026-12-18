@@ -44,7 +44,8 @@ export default function ClientSelect({ value, onChange, clients: clientsProp }) 
               onChange(null)
               setSearch('')
             }}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-rouge hover:text-rouge/80"
+            className="absolute right-3 top-1/2 transform -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-red-100 hover:bg-rouge hover:text-white text-rouge text-xs font-bold transition-all shadow-xs"
+            title="Effacer la sélection"
           >
             ✕
           </button>

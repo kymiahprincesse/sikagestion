@@ -55,7 +55,7 @@ export default function SyncStatusIndicator() {
     <div className="relative">
       <button
         onClick={() => setShowDetails(!showDetails)}
-        className={`flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors hover:bg-gray-100 ${getStatusColor()}`}
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white shadow-xs font-semibold transition-all hover:bg-slate-100 ${getStatusColor()}`}
         title="Statut de synchronisation"
       >
         {getStatusIcon()}

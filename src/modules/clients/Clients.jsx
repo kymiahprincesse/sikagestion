@@ -604,16 +604,16 @@ export default function Clients() {
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b-2 border-rouge bg-navyClair">
-                <th className="text-left py-3 px-4 text-navy font-bold">Nom</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">NCC</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">Secteur</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">Ville</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">Contact</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">Nb devis</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">CA total</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">Statut</th>
-                <th className="text-left py-3 px-4 text-navy font-bold">Actions</th>
+              <tr className="border-b-2 border-rouge bg-navyClair text-xs sm:text-sm">
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">Nom</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">NCC</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">Secteur</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">Ville</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">Contact</th>
+                <th className="text-center py-2.5 px-2.5 text-navy font-bold whitespace-nowrap">Nb devis</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold whitespace-nowrap">CA total</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold">Statut</th>
+                <th className="text-left py-2.5 px-2.5 text-navy font-bold sticky right-0 z-10 bg-navyClair shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)]">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -629,31 +629,31 @@ export default function Clients() {
                   return (
                     <tr 
                       key={client.id} 
-                      className="border-b border-argent hover:bg-rougeClair transition-colors"
+                      className="border-b border-argent hover:bg-rougeClair transition-colors text-xs sm:text-sm"
                     >
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-2.5">
                         <div className="font-medium text-navy">{client.nom}</div>
                         {client.raisonSociale && (
-                          <div className="text-sm text-bleu">{client.raisonSociale}</div>
+                          <div className="text-xs text-bleu">{client.raisonSociale}</div>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-bleu">{client.ncc || '-'}</td>
-                      <td className="py-3 px-4 text-bleu">{client.secteur || '-'}</td>
-                      <td className="py-3 px-4 text-bleu">{client.ville || '-'}</td>
-                      <td className="py-3 px-4">
-                        <div className="text-sm text-navy">{client.contactNom || '-'}</div>
+                      <td className="py-2.5 px-2.5 text-bleu">{client.ncc || '-'}</td>
+                      <td className="py-2.5 px-2.5 text-bleu">{client.secteur || '-'}</td>
+                      <td className="py-2.5 px-2.5 text-bleu">{client.ville || '-'}</td>
+                      <td className="py-2.5 px-2.5">
+                        <div className="text-xs sm:text-sm text-navy">{client.contactNom || '-'}</div>
                         {client.contactTelephone && (
                           <div className="text-xs text-bleu">{client.contactTelephone}</div>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-center font-medium text-navy">
+                      <td className="py-2.5 px-2.5 text-center font-medium text-navy">
                         {stats.nbDevis}
                       </td>
-                      <td className="py-3 px-4 font-bold text-navy">
+                      <td className="py-2.5 px-2.5 font-bold text-navy whitespace-nowrap">
                         {formatFCFA(stats.caTotal)}
                       </td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      <td className="py-2.5 px-2.5">
+                        <span className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
                           client.isActif 
                             ? 'bg-vert/10 text-vert border border-vert' 
                             : 'bg-rouge/10 text-rouge border border-rouge'
@@ -661,8 +661,8 @@ export default function Clients() {
                           {client.isActif ? 'Actif' : 'Inactif'}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
+                      <td className="py-2.5 px-2.5 sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)]">
+                        <div className="flex flex-wrap items-center gap-1 w-[112px]">
                           <button
                             onClick={() => handleOpenModal(client)}
                             className="px-2 py-1 bg-bleu text-white rounded text-xs hover:bg-bleu/90"
@@ -709,7 +709,7 @@ export default function Clients() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm">
           <div className="absolute inset-0" onClick={handleCloseModal}></div>
-          <div className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[95vh] overflow-hidden border border-gray-100">
+          <div className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[90dvh] overflow-hidden border border-gray-100">
             
             {/* EN-TÊTE FIXE */}
             <div className="shrink-0 bg-gradient-to-r from-navy to-blue-800 text-white p-6 shadow-md z-10 flex justify-between items-center">
@@ -719,7 +719,7 @@ export default function Clients() {
                 </h2>
                 <p className="text-blue-200 text-sm mt-1">Remplissez les informations ci-dessous</p>
               </div>
-              <button type="button" onClick={handleCloseModal} className="text-white/70 hover:text-white text-4xl leading-none transition-colors">&times;</button>
+              <button type="button" onClick={handleCloseModal} className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white text-2xl leading-none transition-colors shrink-0" aria-label="Fermer">&times;</button>
             </div>
 
             {/* CONTENU DÉFILANT */}
@@ -896,17 +896,17 @@ export default function Clients() {
                 </div>
               </div>
 
-              <div className="flex gap-3 mt-6">
+              <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 mt-6">
                 <button
                   type="button"
                   onClick={handleCloseModal}
-                  className="flex-1 px-4 py-2 bg-argent text-gray-700 rounded-lg font-medium hover:bg-argent/80 transition-colors"
+                  className="flex-1 min-w-[110px] shrink-0 px-4 py-2 bg-argent text-gray-800 border border-slate-300 rounded-lg font-medium opacity-100 hover:bg-argent/80 transition-colors"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-2 bg-rouge text-white rounded-lg font-medium hover:bg-rouge/90 transition-colors"
+                  className="flex-1 min-w-[110px] shrink-0 px-4 py-2 bg-rouge text-white rounded-lg font-medium opacity-100 hover:bg-rouge/90 transition-colors"
                 >
                   {editingClient ? 'Mettre à jour' : 'Créer'}
                 </button>

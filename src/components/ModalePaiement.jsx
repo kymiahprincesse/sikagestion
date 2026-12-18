@@ -73,17 +73,17 @@ export default function ModalePaiement({ factureId, onSave, onClose }) {
             />
           </div>
 
-          <div className="flex gap-3 pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 bg-argent text-gray-700 rounded-lg font-medium hover:bg-argent/80 transition-colors"
+              className="flex-1 min-w-[110px] shrink-0 px-4 py-2 bg-argent text-gray-800 border border-slate-300 rounded-lg font-medium opacity-100 hover:bg-argent/80 transition-colors"
             >
               Annuler
             </button>
             <button
               type="submit"
-              className="flex-1 px-4 py-2 bg-vert text-white rounded-lg font-medium hover:bg-vert/90 transition-colors"
+              className="flex-1 min-w-[110px] shrink-0 px-4 py-2 bg-vert text-white rounded-lg font-medium opacity-100 hover:bg-vert/90 transition-colors"
             >
               Enregistrer
             </button>

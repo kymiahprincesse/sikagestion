@@ -10,6 +10,8 @@ import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useDuplicatePrevention } from '../../hooks/useDuplicatePrevention'
 import DesignationInput from '../../components/DesignationInput'
+import { useDevisDraft } from '../../hooks/useDevisDraft'
+import BrouillonAlerte from '../../components/BrouillonAlerte'
 
 const DESIGNATIONS_PREDEFINES = [
   'CONDUITE HUILE ROUGE',
@@ -71,10 +73,19 @@ export default function DevisCalorifuge() {
     lignes: [nouvelleLigne()],
     tauxRemise: 0,
     tvaActive: true,
+    afficherSignature: true,
     statut: 'BROUILLON'
   }))
 
   const [devisId, setDevisId] = useState(null)
+  const isEditing = Boolean(location.state?.devisId || devisId)
+  const { brouillonRestaure, effacerBrouillon } = useDevisDraft('calorifuge', devisData, setDevisData, isEditing)
+
+  const numeroEstDoublon = Boolean(
+    devisData.numero &&
+    devis &&
+    devis.some(d => d.numero?.trim()?.toLowerCase() === devisData.numero?.trim()?.toLowerCase() && d.id !== (devisId || location.state?.devisId))
+  );
   const [showDesignationSuggestions, setShowDesignationSuggestions] = useState({})
   const [designationSearch, setDesignationSearch] = useState({})
 
@@ -97,6 +108,7 @@ export default function DevisCalorifuge() {
             lignes: devisExist.lignes?.length > 0 ? devisExist.lignes : [nouvelleLigne()],
             tauxRemise: devisExist.tauxRemise || 0,
             tvaActive: devisExist.tvaActive !== undefined ? devisExist.tvaActive : true,
+            afficherSignature: devisExist.afficherSignature !== undefined ? devisExist.afficherSignature : true,
             statut: devisExist.statut || 'BROUILLON'
           })
           setDevisId(devisExist.id)
@@ -316,6 +328,7 @@ export default function DevisCalorifuge() {
       statut: 'BROUILLON'
     })
     setDevisId(null)
+      effacerBrouillon()
   }
 
   const enregistrerDevis = async () => {
@@ -369,7 +382,8 @@ export default function DevisCalorifuge() {
         message: `Devis ${devisData.numero} modifié avec succès - Montant: ${formatFCFA(totaux.ttc)}`,
         lien: '/devis/liste'
       })
-      navigate('/devis/liste')
+      effacerBrouillon()
+    navigate('/devis/liste')
     } else {
       const nouveau = await addDevis(devisComplet)
       setDevisId(nouveau.id)
@@ -386,7 +400,8 @@ export default function DevisCalorifuge() {
         message: `Devis ${nouveau.numero} enregistré avec succès - Montant: ${formatFCFA(totaux.ttc)}`,
         lien: '/devis/liste'
       })
-      navigate('/devis/liste')
+      effacerBrouillon()
+    navigate('/devis/liste')
     }
   }
 
@@ -431,7 +446,7 @@ export default function DevisCalorifuge() {
       const templateData = {
         reference: devisData.numero,
         objet: devisData.objet || 'Calorifuge',
-        type: 'CALORIFUGE',
+        type: devisData.type || 'CALORIFUGE',
         notes: devisData.notes || '',
         statut: devisData.statut || 'BROUILLON',
         client: {
@@ -516,7 +531,7 @@ export default function DevisCalorifuge() {
           </button>
           <button
             onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
-            className={`px-4 py-2 rounded-lg hover:opacity-90 transition-colors font-medium ${devisData.tvaActive ? 'bg-vert text-white' : 'bg-argent text-navy'}`}
+            className={`px-4 py-2 rounded-lg hover:opacity-90 transition-colors font-medium ${devisData.tvaActive ? 'bg-vert text-white shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
           >
             🔄 TVA 18% : {devisData.tvaActive ? 'Activée' : 'Désactivée'}
           </button>
@@ -548,15 +563,49 @@ export default function DevisCalorifuge() {
                 className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
               />
               <div className="text-sm text-navy mt-1">{formatDateLong(devisData.date)}</div>
+              <div className="mt-3">
+                <label className="text-sm font-medium text-bleu mb-1 block">Catégorie</label>
+                <select
+                  value={devisData.type || 'CALORIFUGE'}
+                  onChange={(e) => setDevisData(prev => ({ ...prev, type: e.target.value }))}
+                  className="w-full px-4 py-2 border border-argent rounded-lg bg-white text-navy focus:outline-none focus:ring-2 focus:ring-rouge"
+                >
+                  <option value="CALORIFUGE">Calorifuge</option>
+                  <option value="PLIAGE">Pliage</option>
+                  <option value="RESERVOIR">Réservoir</option>
+                  <option value="SOUDURE">Soudure</option>
+                  <option value="CHARPENTE">Charpente</option>
+                  <option value="TUYAUTERIE">Tuyauterie</option>
+                  <option value="CHAUDRONNERIE">Chaudronnerie</option>
+                </select>
+              </div>
             </div>
             <div>
-              <label className="text-sm font-medium text-bleu block mb-1">N° Devis</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-sm font-medium text-bleu block">N° Devis</label>
+                <button
+                  type="button"
+                  onClick={() => setDevisData(prev => ({ ...prev, numero: getNextNumero() }))}
+                  className="px-2.5 py-1 text-xs font-bold text-bleu bg-blue-50 hover:bg-bleu hover:text-white border border-blue-200 rounded-md shadow-xs transition-all flex items-center gap-1"
+                  title="Générer automatiquement le prochain numéro libre"
+                >
+                  🔄 N° suivant
+                </button>
+              </div>
               <input
                 type="text"
-                value={devisData.numero}
-                readOnly
-                className="w-full px-4 py-2 border border-argent rounded-lg bg-navyClair font-bold text-navy"
+                value={devisData.numero || ''}
+                onChange={(e) => setDevisData(prev => ({ ...prev, numero: e.target.value }))}
+                className={`w-full px-4 py-2 border rounded-lg font-bold text-navy focus:outline-none ${
+                  numeroEstDoublon ? 'border-red-500 bg-red-50 text-red-900' : 'border-argent bg-white focus:ring-2 focus:ring-rouge'
+                }`}
+                placeholder="Ex: N°991/SIKA/2026"
               />
+              {numeroEstDoublon && (
+                <p className="text-xs text-red-600 font-semibold mt-1">
+                  ⚠️ Ce numéro est déjà attribué à un autre devis.
+                </p>
+              )}
             </div>
           </div>
 
@@ -808,7 +857,7 @@ export default function DevisCalorifuge() {
             </button>
             <button
               onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium text-sm ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90' : 'bg-argent text-navy hover:bg-opacity-80'}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium text-sm ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
             >
               🔄 TVA : {devisData.tvaActive ? 'ON' : 'OFF'}
             </button>
@@ -839,6 +888,22 @@ export default function DevisCalorifuge() {
               <div className="text-2xl font-bold text-navy">DEVIS</div>
               <div className="text-sm text-bleu mt-1">{devisData.numero}</div>
               <div className="text-sm text-navy mt-1">{formatDateLong(devisData.date)}</div>
+              <div className="mt-3">
+                <label className="text-sm font-medium text-bleu mb-1 block">Catégorie</label>
+                <select
+                  value={devisData.type || 'CALORIFUGE'}
+                  onChange={(e) => setDevisData(prev => ({ ...prev, type: e.target.value }))}
+                  className="w-full px-4 py-2 border border-argent rounded-lg bg-white text-navy focus:outline-none focus:ring-2 focus:ring-rouge"
+                >
+                  <option value="CALORIFUGE">Calorifuge</option>
+                  <option value="PLIAGE">Pliage</option>
+                  <option value="RESERVOIR">Réservoir</option>
+                  <option value="SOUDURE">Soudure</option>
+                  <option value="CHARPENTE">Charpente</option>
+                  <option value="TUYAUTERIE">Tuyauterie</option>
+                  <option value="CHAUDRONNERIE">Chaudronnerie</option>
+                </select>
+              </div>
             </div>
           </div>
 

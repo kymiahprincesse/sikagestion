@@ -550,12 +550,12 @@ export default function Fournisseurs() {
           <table className="w-full">
             <thead style={{ backgroundColor: 'var(--color-primary)' }}>
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Fournisseur</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Type</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Contact</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-white uppercase">Téléphone</th>
-                <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase">Statut</th>
-                <th className="px-6 py-3 text-center text-xs font-medium text-white uppercase">Actions</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Fournisseur</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Type</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Contact</th>
+                <th className="px-3 py-2.5 text-left text-xs font-medium text-white uppercase">Téléphone</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-white uppercase">Statut</th>
+                <th className="px-3 py-2.5 text-center text-xs font-medium text-white uppercase">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -567,24 +567,24 @@ export default function Fournisseurs() {
                     className="hover:bg-opacity-50"
                     style={{ backgroundColor: index % 2 === 0 ? 'white' : 'var(--color-surface-muted)' }}
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <div>
                         <p className="font-semibold" style={{ color: 'var(--color-primary)' }}>{fournisseur.nom}</p>
                         <p className="text-sm" style={{ color: 'var(--color-primary)' }}>{fournisseur.raisonSociale}</p>
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <span className="text-sm">
                         {typeInfo?.icon} {typeInfo?.label}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <p className="text-sm" style={{ color: 'var(--color-primary)' }}>{fournisseur.contactNom}</p>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-3 py-3">
                       <p className="text-sm" style={{ color: 'var(--color-primary)' }}>{fournisseur.contactTelephone}</p>
                     </td>
-                    <td className="px-6 py-4 text-center">
+                    <td className="px-3 py-3 text-center">
                       <button
                         onClick={() => toggleActif(fournisseur)}
                         className="px-3 py-1 rounded-full text-xs font-semibold"
@@ -643,7 +643,7 @@ export default function Fournisseurs() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm">
           <div className="absolute inset-0" onClick={() => setShowModal(false)}></div>
-          <div className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[95vh] overflow-hidden border border-gray-100">
+          <div className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-4xl flex flex-col max-h-[90dvh] overflow-hidden border border-gray-100">
             
             {/* EN-TÊTE FIXE */}
             <div className="shrink-0 bg-gradient-to-r from-navy to-blue-800 text-white p-6 shadow-md z-10 flex justify-between items-center">
@@ -882,18 +882,20 @@ export default function Fournisseurs() {
               </div>
             </div>
 
-            <div className="p-6 border-t flex justify-end gap-3" style={{ borderColor: 'var(--color-border)' }}>
+            <div className="shrink-0 px-6 py-3 border-t flex flex-wrap items-center justify-end gap-2 bg-surface" style={{ borderColor: 'var(--color-border)' }}>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
-                className="px-6 py-2 rounded-lg font-semibold transition-all hover:bg-opacity-10"
+                className="shrink-0 px-6 py-2 rounded-lg font-semibold border border-slate-300 opacity-100 transition-all hover:opacity-90"
                 style={{ color: 'var(--color-primary)', backgroundColor: 'var(--color-surface-muted)' }}
               >
                 Annuler
               </button>
               <button
+                type="button"
                 onClick={handleSauvegarder}
                 disabled={loading}
-                className="px-6 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
+                className="shrink-0 px-6 py-2 rounded-lg font-semibold text-white opacity-100 transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
                 style={{ backgroundColor: 'var(--color-accent)' }}
               >
                 {loading && <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin inline-block" />}

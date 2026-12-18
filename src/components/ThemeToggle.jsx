@@ -7,7 +7,7 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+      className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 dark:bg-slate-800 dark:border-slate-700 shadow-xs transition-all"
       title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
     >
       {theme === 'dark' ? (

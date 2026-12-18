@@ -59,8 +59,7 @@ export default function NotificationSettings() {
     <div className="relative">
       <button
         onClick={() => setShowSettings(!showSettings)}
-        className="p-2 rounded-lg transition-all hover:bg-opacity-10 hover:bg-bleu relative"
-        style={{ color: 'var(--color-secondary)' }}
+        className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-navy font-bold shadow-xs transition-all relative"
         title="Paramètres notifications"
       >
         {permission === 'granted' ? (

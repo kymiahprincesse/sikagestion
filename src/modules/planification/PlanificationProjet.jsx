@@ -800,18 +800,18 @@ function ListeProjets({ projets, getStatistiquesProjet, getClientById, onVoirPro
     <div className="bg-surface rounded-lg shadow-lg overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-navy text-white">
+          <thead className="bg-navy text-white text-xs sm:text-sm">
             <tr>
-              <th className="px-4 py-3 text-left">Nom projet</th>
-              <th className="px-4 py-3 text-left">Client</th>
-              <th className="px-4 py-3 text-left">Date début</th>
-              <th className="px-4 py-3 text-left">Date fin</th>
-              <th className="px-4 py-3 text-right">Budget prévu</th>
-              <th className="px-4 py-3 text-right">Coût réel</th>
-              <th className="px-4 py-3 text-right">Écart</th>
-              <th className="px-4 py-3 text-center">% Consommé</th>
-              <th className="px-4 py-3 text-center">Statut</th>
-              <th className="px-4 py-3 text-center">Actions</th>
+              <th className="px-2.5 py-2.5 text-left">Nom projet</th>
+              <th className="px-2.5 py-2.5 text-left">Client</th>
+              <th className="px-2.5 py-2.5 text-left">Date début</th>
+              <th className="px-2.5 py-2.5 text-left">Date fin</th>
+              <th className="px-2.5 py-2.5 text-right">Budget prévu</th>
+              <th className="px-2.5 py-2.5 text-right">Coût réel</th>
+              <th className="px-2.5 py-2.5 text-right">Écart</th>
+              <th className="px-2.5 py-2.5 text-center">% Consommé</th>
+              <th className="px-2.5 py-2.5 text-center">Statut</th>
+              <th className="px-2.5 py-2.5 text-center sticky right-0 z-10 bg-navy shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.2)]">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -834,32 +834,32 @@ function ListeProjets({ projets, getStatistiquesProjet, getClientById, onVoirPro
                     }`}
                     onClick={() => onVoirProjet(projet)}
                   >
-                    <td className="px-4 py-3 font-medium text-navy">{projet.nom}</td>
-                    <td className="px-4 py-3">
-                      <span className="px-2 py-1 bg-rouge text-white rounded text-xs font-medium">
+                    <td className="px-2.5 py-2.5 font-medium text-navy text-xs sm:text-sm">{projet.nom}</td>
+                    <td className="px-2.5 py-2.5">
+                      <span className="px-2 py-1 bg-rouge text-white rounded text-xs font-medium whitespace-nowrap">
                         {client?.nom || 'N/A'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-bleu">{projet.dateDebut || '-'}</td>
-                    <td className="px-4 py-3 text-bleu">{projet.dateFin || '-'}</td>
-                    <td className="px-4 py-3 text-right font-medium">
+                    <td className="px-2.5 py-2.5 text-bleu text-xs sm:text-sm whitespace-nowrap">{projet.dateDebut || '-'}</td>
+                    <td className="px-2.5 py-2.5 text-bleu text-xs sm:text-sm whitespace-nowrap">{projet.dateFin || '-'}</td>
+                    <td className="px-2.5 py-2.5 text-right font-medium text-xs sm:text-sm whitespace-nowrap">
                       {formatFCFA(stats?.budgetPrevu || 0)}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium">
+                    <td className="px-2.5 py-2.5 text-right font-medium text-xs sm:text-sm whitespace-nowrap">
                       {formatFCFA(stats?.coutReel || 0)}
                     </td>
-                    <td className={`px-4 py-3 text-right font-bold ${
+                    <td className={`px-2.5 py-2.5 text-right font-bold text-xs sm:text-sm whitespace-nowrap ${
                       (stats?.ecart || 0) >= 0 ? 'text-rouge' : 'text-vert'
                     }`}>
                       {formatFCFA(stats?.ecart || 0)}
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-2.5 py-2.5 text-center text-xs sm:text-sm whitespace-nowrap">
                       <span className={`font-bold ${indicateur.color}`}>
                         {indicateur.emoji} {Math.round(stats?.pourcentageConsomme || 0)}%
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center">{getStatutBadge(projet.statut)}</td>
-                    <td className="px-4 py-3 text-center">
+                    <td className={`px-2.5 py-2.5 text-center sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-background'}`}>{getStatutBadge(projet.statut)}</td>
+                    <td className={`px-2.5 py-2.5 text-center sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-background'}`}>
                       <button
                         onClick={(e) => { e.stopPropagation(); onVoirProjet(projet); }}
                         className="text-bleu hover:text-rouge transition-colors"
@@ -899,7 +899,7 @@ function DetailProjet({ projet, stats, client, taches, onglet, setOnglet, onNouv
       </div>
 
       <div className="p-6">
-        <div className="grid grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {[
             { label: 'Budget Total Devis', value: stats?.budgetPrevu || 0, color: 'text-navy' },
             { label: 'Coût Total Réel', value: stats?.coutReel || 0, color: 'text-navy' },
@@ -981,10 +981,10 @@ function OngletTaches({ taches, onNouvelleTache, onModifierTache, onSupprimerTac
       </div>
       <div className="overflow-x-auto">
         <table className="w-full">
-          <thead className="bg-background">
+          <thead className="bg-background text-xs sm:text-sm">
             <tr>
               {['Tâche','Début','Fin','Durée (j)','Tech.','Carburant','Nourriture','Logistique','Coût Total','Statut','Actions'].map(h => (
-                <th key={h} className="px-4 py-3 text-left text-navy">{h}</th>
+                <th key={h} className={`px-2.5 py-2.5 text-left text-navy whitespace-nowrap ${h === 'Actions' ? 'sticky right-0 z-10 bg-background shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)]' : ''}`}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -997,18 +997,18 @@ function OngletTaches({ taches, onNouvelleTache, onModifierTache, onSupprimerTac
               </tr>
             ) : (
               taches.map((tache, index) => (
-                <tr key={tache.id} className={`border-b border-argent hover:bg-rouge/10 ${index % 2 === 0 ? 'bg-surface' : 'bg-background'}`}>
-                  <td className="px-4 py-3 font-medium text-navy">{tache.nom}</td>
-                  <td className="px-4 py-3 text-bleu">{tache.dateDebut || '-'}</td>
-                  <td className="px-4 py-3 text-bleu">{tache.dateFin || '-'}</td>
-                  <td className="px-4 py-3 text-center">{tache.dureeJours || 0}</td>
-                  <td className="px-4 py-3 text-center">{tache.nbTechniciens || 0}</td>
-                  <td className="px-4 py-3 text-right">{formatNumberPoints(tache.budgetCarburant || 0)}</td>
-                  <td className="px-4 py-3 text-right">{formatNumberPoints(tache.budgetNourriture || 0)}</td>
-                  <td className="px-4 py-3 text-right">{formatNumberPoints(tache.budgetLogistique || 0)}</td>
-                  <td className="px-4 py-3 text-right font-bold text-navy">{formatNumberPoints(tache.coutTotal || 0)}</td>
-                  <td className="px-4 py-3 text-center">{getStatutBadge(tache.statut)}</td>
-                  <td className="px-4 py-3 text-center">
+                <tr key={tache.id} className={`border-b border-argent hover:bg-rouge/10 text-xs sm:text-sm ${index % 2 === 0 ? 'bg-surface' : 'bg-background'}`}>
+                  <td className="px-2.5 py-2.5 font-medium text-navy">{tache.nom}</td>
+                  <td className="px-2.5 py-2.5 text-bleu whitespace-nowrap">{tache.dateDebut || '-'}</td>
+                  <td className="px-2.5 py-2.5 text-bleu whitespace-nowrap">{tache.dateFin || '-'}</td>
+                  <td className="px-2.5 py-2.5 text-center">{tache.dureeJours || 0}</td>
+                  <td className="px-2.5 py-2.5 text-center">{tache.nbTechniciens || 0}</td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">{formatNumberPoints(tache.budgetCarburant || 0)}</td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">{formatNumberPoints(tache.budgetNourriture || 0)}</td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">{formatNumberPoints(tache.budgetLogistique || 0)}</td>
+                  <td className="px-2.5 py-2.5 text-right font-bold text-navy whitespace-nowrap">{formatNumberPoints(tache.coutTotal || 0)}</td>
+                  <td className="px-2.5 py-2.5 text-center">{getStatutBadge(tache.statut)}</td>
+                  <td className={`px-2.5 py-2.5 text-center whitespace-nowrap sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-background'}`}>
                     <button onClick={() => onModifierTache(tache)} className="text-bleu hover:text-rouge mr-2">📝</button>
                     <button onClick={() => { if (window.confirm("Êtes-vous sûr de vouloir supprimer cette tâche ?")) onSupprimerTache(tache.id); }} className="text-rouge hover:text-rouge/80">🗑</button>
                   </td>
@@ -1051,10 +1051,10 @@ function OngletSuivi({ taches, graphiqueData }) {
 function FormProjet({ form, setForm, onSave, onCancel, clients, devis }) {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-surface rounded-lg shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-surface rounded-lg shadow-2xl max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
         <div className="sticky top-0 bg-navy text-white px-6 py-4 flex justify-between items-center rounded-t-lg">
           <h2 className="text-xl font-bold">{form.id ? '📝 Modifier le projet' : '➕ Nouveau projet'}</h2>
-          <button onClick={onCancel} className="text-white hover:text-rouge text-2xl">✕</button>
+          <button type="button" onClick={onCancel} className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white text-xl leading-none shrink-0" aria-label="Fermer">✕</button>
         </div>
         <div className="p-6 space-y-4">
           <div>
@@ -1123,9 +1123,9 @@ function FormProjet({ form, setForm, onSave, onCancel, clients, devis }) {
               className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
               placeholder="Notes et commentaires..." />
           </div>
-          <div className="flex justify-end gap-3 pt-4">
-            <button onClick={onCancel} className="px-6 py-2 bg-argent text-navy rounded-lg hover:bg-gray-400 transition-colors">Annuler</button>
-            <button onClick={onSave} className="px-6 py-2 bg-rouge text-white rounded-lg hover:bg-rouge/90 transition-colors font-medium">Enregistrer</button>
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4">
+            <button type="button" onClick={onCancel} className="shrink-0 px-6 py-2 bg-argent text-navy border border-slate-300 rounded-lg hover:bg-gray-400 transition-colors">Annuler</button>
+            <button type="button" onClick={onSave} className="shrink-0 px-6 py-2 bg-rouge text-white rounded-lg hover:bg-rouge/90 transition-colors font-medium">Enregistrer</button>
           </div>
         </div>
       </div>
@@ -1139,7 +1139,7 @@ function FormTache({ form, setForm, dateDebut, setDateDebut, dateFin, setDateFin
       <div className="bg-surface rounded-lg shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
         <div className="sticky top-0 bg-navy text-white px-6 py-4 flex justify-between items-center rounded-t-lg">
           <h2 className="text-xl font-bold">{form.id ? '📝 Modifier la tâche' : '➕ Nouvelle tâche'}</h2>
-          <button onClick={onCancel} className="text-white hover:text-rouge text-2xl">✕</button>
+          <button type="button" onClick={onCancel} className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white text-xl leading-none shrink-0" aria-label="Fermer">✕</button>
         </div>
         <div className="p-6 space-y-4">
           <div>
@@ -1148,7 +1148,7 @@ function FormTache({ form, setForm, dateDebut, setDateDebut, dateFin, setDateFin
               className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
               placeholder="Ex: Installation conduits ventilation" />
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-navy mb-1">Date début</label>
               <input type="date" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)}
@@ -1165,7 +1165,7 @@ function FormTache({ form, setForm, dateDebut, setDateDebut, dateFin, setDateFin
                 className="w-full px-4 py-2 border border-argent rounded-lg bg-background text-navy font-bold cursor-not-allowed" />
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-navy mb-1">Nb techniciens</label>
               <input type="number" min="1" value={form.nbTechniciens} onChange={(e) => setForm({ ...form, nbTechniciens: parseInt(e.target.value) || 1 })}
@@ -1240,9 +1240,9 @@ function FormTache({ form, setForm, dateDebut, setDateDebut, dateFin, setDateFin
             </div>
           )}
 
-          <div className="flex justify-end gap-3 pt-4">
-            <button onClick={onCancel} className="px-6 py-2 bg-argent text-navy rounded-lg hover:bg-gray-400 transition-colors">Annuler</button>
-            <button onClick={onSave} className="px-6 py-2 bg-rouge text-white rounded-lg hover:bg-rouge/90 transition-colors font-medium">Enregistrer</button>
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 pt-4">
+            <button type="button" onClick={onCancel} className="shrink-0 px-6 py-2 bg-argent text-navy border border-slate-300 rounded-lg hover:bg-gray-400 transition-colors">Annuler</button>
+            <button type="button" onClick={onSave} className="shrink-0 px-6 py-2 bg-rouge text-white rounded-lg hover:bg-rouge/90 transition-colors font-medium">Enregistrer</button>
           </div>
         </div>
       </div>

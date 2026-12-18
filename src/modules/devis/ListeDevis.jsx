@@ -6,7 +6,7 @@ import { useFacturesStore } from '../../store/useFacturesStore'
 import { useAuditStore } from '../../store/useAuditStore'
 import { useClientsStore } from '../../store/useClientsStore'
 import { useNotificationsStore } from '../../store/useNotificationsStore'
-import { formatDate, formatFCFA } from '../../utils/format'
+import { formatDate, formatFCFA, formatNumberPoints } from '../../utils/format'
 import { isDevisEnAttente, isDevisVisibleDansListe, normalizeDevisStatut, detecterTypeDevis } from '../../utils/devisStatus'
 import { useReactTable, getCoreRowModel, getSortedRowModel, getPaginationRowModel, getFilteredRowModel, flexRender } from '@tanstack/react-table'
 import * as XLSX from 'xlsx'
@@ -46,6 +46,7 @@ export default function ListeDevis() {
   const [showModalVoir, setShowModalVoir] = useState(false)
   const [showGestionDoublons, setShowGestionDoublons] = useState(false)
   const [vueGroupee, setVueGroupee] = useState(false)
+  const [signatureImpression, setSignatureImpression] = useState(true)
   const [heureOuverture, setHeureOuverture] = useState(null)
   const { utilisateurConnecte } = useAuthStore()
   const { utilisateurs } = useUtilisateursStore()
@@ -93,9 +94,10 @@ export default function ListeDevis() {
       const typeDevis = d.typeDevis || d.type || detecterTypeDevis(d)
       const statutNormalise = normalizeDevisStatut(d.statut)
       // Normaliser les montants (certains devis utilisent ttc, d'autres montantTTC)
-      const ttc = d.ttc || d.montantTTC || d.montantTotal || 0
       const montantHT = d.montantHT || d.montantHt || 0
       const montantTVA = d.montantTVA || d.montantTva || d.tva || 0
+      const ttc = d.ttc || d.montantTTC || d.montantTotal || montantHT || 0
+      const designationResume = d.objet || d.lignes?.[0]?.designation || ''
       // Assurer qu'on a toujours un ID valide
       const id = d.id || d.id_devis || d.devis_id || `temp-${Date.now()}-${Math.random()}`
       return {
@@ -107,6 +109,7 @@ export default function ListeDevis() {
         montantHT,
         montantTVA,
         montantTTC: ttc,
+        designationResume,
         clientNom: client?.nom || 'Client inconnu',
         etabliPar: d.etabliPar || 'Utilisateur'
       }
@@ -122,7 +125,9 @@ export default function ListeDevis() {
       const matchRecherche = !recherche || 
         d.numero?.toLowerCase().includes(recherche.toLowerCase()) ||
         d.clientNom?.toLowerCase().includes(recherche.toLowerCase()) ||
-        d.objet?.toLowerCase().includes(recherche.toLowerCase())
+        d.objet?.toLowerCase().includes(recherche.toLowerCase()) ||
+        d.designationResume?.toLowerCase().includes(recherche.toLowerCase()) ||
+        d.lignes?.some(l => l.designation?.toLowerCase().includes(recherche.toLowerCase()))
       
       const matchType = !filtreType || d.typeDevis === filtreType
       const matchStatut = !filtreStatut || d.statut === filtreStatut || (filtreStatut === 'EN_ATTENTE' && isDevisEnAttente(d.statut))
@@ -544,21 +549,53 @@ export default function ListeDevis() {
   }
 
   const handlePrintDevis = useCallback((devis) => {
-    const templateData = prepareDevisData(devis, clients, utilisateurConnecte);
+    const templateData = prepareDevisData({
+      ...devis,
+      afficherSignature: signatureImpression,
+      signatureActive: signatureImpression
+    }, clients, utilisateurConnecte);
     printDevisHTML(templateData);
     addLog({ module: 'LISTE_DEVIS', action: 'IMPRESSION_DEVIS', utilisateur: utilisateurConnecte?.nom || 'Utilisateur', apres: { numero: devis.numero } });
-  }, [clients, addLog, utilisateurConnecte])
+  }, [clients, addLog, utilisateurConnecte, signatureImpression])
 
   const columns = useMemo(() => [
     {
       accessorKey: 'numero',
       header: 'N° Devis',
-      cell: info => <span className="font-bold text-navy">{info.getValue()}</span>
+      cell: info => <span className="font-bold text-navy text-xs whitespace-nowrap">{info.getValue()}</span>
     },
     {
       accessorKey: 'clientNom',
       header: 'Client',
-      cell: info => <span className="text-navy">{info.getValue()}</span>
+      cell: info => (
+        <div className="max-w-[130px] truncate text-navy text-xs font-medium" title={info.getValue()}>
+          {info.getValue()}
+        </div>
+      )
+    },
+    {
+      accessorKey: 'designationResume',
+      header: 'Désignation / Objet',
+      cell: ({ row }) => {
+        const d = row.original
+        const lignes = d.lignes || []
+        const titre = d.objet || lignes[0]?.designation || '—'
+        const detailsLignes = lignes
+          .slice(0, 2)
+          .map(l => `${l.designation || ''}${l.pu ? ` (${formatNumberPoints(l.pu)})` : ''}`)
+          .filter(Boolean)
+          .join(' · ')
+        return (
+          <div className="min-w-[150px] max-w-[230px]" title={lignes.map(l => `${l.designation} (Qté: ${l.qte || l.quantite || 1}, PU: ${formatNumberPoints(l.pu || l.prixUnitaire || 0)})`).join('\n') || titre}>
+            <div className="text-navy text-xs font-medium truncate">{titre}</div>
+            {lignes.length > 0 && (
+              <div className="text-[11px] text-gray-500 truncate">
+                {lignes.length} ligne{lignes.length > 1 ? 's' : ''} : {detailsLignes}
+              </div>
+            )}
+          </div>
+        )
+      }
     },
     {
       accessorKey: 'typeDevis',
@@ -566,7 +603,7 @@ export default function ListeDevis() {
       cell: info => {
         const value = info.getValue()
         return (
-          <span className={`px-2 py-1 rounded text-xs font-semibold ${value ? 'bg-bleu text-white' : 'bg-gray-300 text-gray-600'}`}>
+          <span className={`px-1.5 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap ${value ? 'bg-bleu text-white' : 'bg-gray-300 text-gray-600'}`}>
             {value || 'Non défini'}
           </span>
         )
@@ -575,14 +612,14 @@ export default function ListeDevis() {
     {
       accessorKey: 'date',
       header: 'Date',
-      cell: info => <span className="text-navy">{formatDate(info.getValue())}</span>
+      cell: info => <span className="text-navy text-xs whitespace-nowrap tabular-nums">{formatDate(info.getValue())}</span>
     },
     {
       accessorKey: 'ttc',
       header: 'Montant TTC',
       cell: info => {
         const montant = info.getValue()
-        return <span className="font-bold text-rouge">{formatFCFA(montant || 0)}</span>
+        return <span className="font-bold text-rouge text-xs whitespace-nowrap tabular-nums">{formatFCFA(montant || 0)}</span>
       }
     },
     {
@@ -600,73 +637,57 @@ export default function ListeDevis() {
         }
         const config = configs[statut] || { bg: 'bg-argent', text: 'text-gray-700', label: statut }
 
-        return (
-          <div className="flex flex-col gap-1">
-            <span className={`${config.bg} ${config.text} px-3 py-1 rounded-full text-xs font-bold text-center`}>
+        if (statut === 'FACTURE') {
+          return (
+            <span className={`${config.bg} ${config.text} inline-block px-2 py-1 rounded text-[11px] font-bold whitespace-nowrap`}>
               {config.label}
             </span>
-            {statut !== 'FACTURE' && (
-              <select
-                value={statut}
-                onChange={(e) => handleChangerStatut(row, e.target.value)}
-                className="text-xs px-2 py-1 border border-argent rounded focus:outline-none focus:border-rouge bg-surface"
-              >
-                <option value="BROUILLON">📝 Brouillon</option>
-                <option value="EN_ATTENTE">⏳ En attente</option>
-                <option value="VALIDE">✅ Valider</option>
-                <option value="ANNULE">❌ Annuler</option>
-              </select>
-            )}
-          </div>
+          )
+        }
+
+        return (
+          <select
+            value={statut}
+            onChange={(e) => handleChangerStatut(row, e.target.value)}
+            aria-label={`Statut du devis ${row.numero}`}
+            className={`${config.bg} ${config.text} text-[11px] font-bold px-2 py-1 rounded cursor-pointer focus:outline-none focus:ring-2 focus:ring-navy whitespace-nowrap`}
+          >
+            <option value="BROUILLON" className="bg-surface text-navy">📝 Brouillon</option>
+            <option value="EN_ATTENTE" className="bg-surface text-navy">⏳ En attente</option>
+            <option value="VALIDE" className="bg-surface text-navy">✅ Validé</option>
+            <option value="ANNULE" className="bg-surface text-navy">❌ Annulé</option>
+          </select>
         )
       }
     },
     {
       accessorKey: 'etabliPar',
       header: 'Établi par',
-      cell: info => <span className="text-navy text-sm">{info.getValue()}</span>
+      cell: info => <span className="text-navy text-xs whitespace-nowrap">{info.getValue()}</span>
     },
     {
       id: 'actions',
       header: 'Actions',
       cell: ({ row }) => (
-        <div className="flex gap-2">
-          <button
-            onClick={() => handleVoir(row.original)}
-            className="px-2 py-1 bg-bleu text-white rounded hover:bg-opacity-90 text-xs"
-            title="Voir"
-          >
-            👁
-          </button>
+        <div className="flex items-center gap-1 flex-nowrap whitespace-nowrap">
           <button
             onClick={() => handleModifier(row.original)}
-            className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+            className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
             title="Modifier"
           >
             📝
           </button>
           <button
-            onClick={() => handleExportPDF(row.original)}
-            className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
-            title="PDF"
-          >
-            📄
-          </button>
-          <button
             onClick={() => handlePrintDevis(row.original)}
-            className="px-2 py-1 bg-navy text-white rounded hover:bg-opacity-90 text-xs"
+            className="w-7 h-7 flex items-center justify-center bg-navy text-white rounded hover:bg-opacity-90 text-xs"
             title="Imprimer"
           >
             🖨️
           </button>
-{row.original.statut !== 'ACCEPTE' && row.original.statut !== 'FACTURE' && (
-  <button onClick={() => setShowSignaturePad(row.original.id)} className="px-2 py-1 bg-green-500 text-white rounded hover:bg-opacity-90 text-xs" title="Faire Signer le Devis">
-    âœ ï¸ 
-  </button>
-)}
-{row.original.statut !== 'FACTURE' && (
-  <button onClick={() => handleConvertirEnFacture(row.original)}
-              className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+          {row.original.statut !== 'FACTURE' && (
+            <button
+              onClick={() => handleConvertirEnFacture(row.original)}
+              className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
               title="Convertir en Facture"
             >
               🔄
@@ -675,7 +696,7 @@ export default function ListeDevis() {
           {row.original.statut === 'BROUILLON' && (
             <button
               onClick={() => handleChangerStatut(row.original, 'VALIDE')}
-              className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
+              className="w-7 h-7 flex items-center justify-center bg-vert text-white rounded hover:bg-opacity-90 text-xs"
               title="Valider le devis"
             >
               ✓
@@ -684,7 +705,7 @@ export default function ListeDevis() {
           {row.original.statut === 'BROUILLON' && (
             <button
               onClick={() => handleChangerStatut(row.original, 'ANNULE')}
-              className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+              className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
               title="Annuler le devis"
             >
               ✕
@@ -692,7 +713,7 @@ export default function ListeDevis() {
           )}
           <button
             onClick={() => handleSupprimer(row.original)}
-            className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
+            className="w-7 h-7 flex items-center justify-center bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
             title="Supprimer"
           >
             🗑️
@@ -700,7 +721,7 @@ export default function ListeDevis() {
         </div>
       )
     }
-  ], [handleChangerStatut, handleVoir, handleModifier, handleSupprimer, handleExportPDF, handleConvertirEnFacture, handlePrintDevis])
+  ], [handleChangerStatut, handleModifier, handleSupprimer, handleConvertirEnFacture, handlePrintDevis])
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
@@ -717,127 +738,140 @@ export default function ListeDevis() {
 
 
   return (
-    <div className="min-h-screen bg-navyClair p-6">
-      <div className="max-w-7xl mx-auto">
+    <div className="w-full min-w-0 flex-1">
+      <div className="w-full min-w-0 bg-surface border border-border rounded-b-[var(--radius-ui)] overflow-hidden">
         
-        <div className="bg-surface rounded-lg shadow-md p-4 mb-6 flex flex-wrap gap-3">
+        <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={handleNouveauDevis}
-            className="flex items-center gap-2 px-4 py-2 bg-rouge text-white rounded-lg hover:bg-opacity-90 transition font-semibold"
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-rouge text-white rounded-[var(--radius-ui)] hover:bg-opacity-90 transition text-sm font-semibold"
           >
             ➕ Nouveau devis
           </button>
           <button
+            type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-2 px-4 py-2 bg-vert text-white rounded-lg hover:bg-opacity-90 transition"
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-vert text-white rounded-[var(--radius-ui)] hover:bg-opacity-90 transition text-sm"
           >
             📊 Export Excel
           </button>
           <button
+            type="button"
             onClick={handleExportPDFListe}
-            className="flex items-center gap-2 px-4 py-2 bg-rouge text-white rounded-lg hover:bg-opacity-90 transition"
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-rouge text-white rounded-[var(--radius-ui)] hover:bg-opacity-90 transition text-sm"
           >
             📄 Export PDF
           </button>
           <button
+            type="button"
             onClick={handlePrintListe}
-            className="flex items-center gap-2 px-4 py-2 bg-navy text-white rounded-lg hover:bg-opacity-90 transition font-semibold"
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-navy text-white rounded-[var(--radius-ui)] hover:bg-opacity-90 transition text-sm font-semibold"
           >
             🖨️ Imprimer
           </button>
           <button
+            type="button"
             onClick={() => setShowGestionDoublons(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-rouge text-white rounded-lg hover:bg-opacity-90 transition font-semibold"
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-rouge text-white rounded-[var(--radius-ui)] hover:bg-opacity-90 transition text-sm font-semibold"
             title="Détecter et gérer les devis en doublon"
           >
             🔍 Doublons
           </button>
           <button
+            type="button"
             onClick={() => setVueGroupee(prev => !prev)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-semibold ${vueGroupee ? 'bg-navy text-white border border-white' : 'bg-argent text-navy hover:bg-opacity-90'}`}
+            className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-ui)] transition text-sm font-semibold ${vueGroupee ? 'bg-navy text-white border border-border' : 'bg-argent text-navy hover:bg-opacity-90'}`}
             title="Grouper les devis par client et type"
           >
             {vueGroupee ? '📋 Vue Table' : '🗂️ Grouper Client & Type'}
           </button>
-          <div className="flex-1 min-w-[200px]">
+          <button
+            type="button"
+            onClick={() => setSignatureImpression(prev => !prev)}
+            className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-ui)] transition text-sm font-semibold text-white ${signatureImpression ? 'bg-vert hover:bg-opacity-90' : 'bg-gray-500 hover:bg-opacity-90'}`}
+            title="Activer ou désactiver la signature lors de l'impression et de l'export PDF"
+          >
+            {signatureImpression ? '✍️ Signature : ON' : '✍️ Signature : OFF'}
+          </button>
+          <div className="flex-1 min-w-[180px]">
             <input
               type="text"
               placeholder="🔍 Rechercher..."
               value={recherche}
               onChange={(e) => setRecherche(e.target.value)}
-              className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:border-rouge"
+              className="w-full px-3 py-1.5 border border-border rounded-[var(--radius-ui)] text-sm focus:outline-none focus:border-rouge"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-4 mb-6">
-          <div className="bg-navyClair rounded-lg p-4 border-l-4 border-bleu">
-            <p className="text-sm text-navy font-semibold mb-1">Total devis période</p>
-            <p className="text-2xl font-bold text-navy">{statistiques.total}</p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 p-3 border-b border-border bg-navyClair/40">
+          <div className="h-full flex flex-col justify-between p-2.5 bg-surface border border-border rounded-[var(--radius-ui)] border-l-4 border-l-bleu">
+            <p className="text-xs text-navy font-semibold">Total devis</p>
+            <p className="text-lg sm:text-xl font-bold text-navy tabular-nums">{statistiques.total}</p>
           </div>
-          <div className="bg-navyClair rounded-lg p-4 border-l-4 border-rouge">
-            <p className="text-sm text-navy font-semibold mb-1">Montant total TTC</p>
-            <p className="text-2xl font-bold text-rouge">{formatFCFA(statistiques.montantTotal)}</p>
+          <div className="h-full flex flex-col justify-between p-2.5 bg-surface border border-border rounded-[var(--radius-ui)] border-l-4 border-l-rouge">
+            <p className="text-xs text-navy font-semibold">Total TTC</p>
+            <p className="text-lg sm:text-xl font-bold text-rouge truncate tabular-nums">{formatFCFA(statistiques.montantTotal)}</p>
           </div>
-          <div className="bg-navyClair rounded-lg p-4 border-l-4 border-vert">
-            <p className="text-sm text-navy font-semibold mb-1">Taux transformation</p>
-            <p className="text-2xl font-bold text-vert">{statistiques.tauxTransformation.toFixed(1)}%</p>
+          <div className="h-full flex flex-col justify-between p-2.5 bg-surface border border-border rounded-[var(--radius-ui)] border-l-4 border-l-vert">
+            <p className="text-xs text-navy font-semibold">Transformation</p>
+            <p className="text-lg sm:text-xl font-bold text-vert tabular-nums">{statistiques.tauxTransformation.toFixed(1)}%</p>
           </div>
-          <div className="bg-navyClair rounded-lg p-4 border-l-4 border-bleu">
-            <p className="text-sm text-navy font-semibold mb-1">Montant moyen</p>
-            <p className="text-2xl font-bold text-bleu">{formatFCFA(statistiques.montantMoyen)}</p>
+          <div className="h-full flex flex-col justify-between p-2.5 bg-surface border border-border rounded-[var(--radius-ui)] border-l-4 border-l-bleu">
+            <p className="text-xs text-navy font-semibold">Moyenne TTC</p>
+            <p className="text-lg sm:text-xl font-bold text-bleu truncate tabular-nums">{formatFCFA(statistiques.montantMoyen)}</p>
           </div>
         </div>
 
-        <div className="bg-surface rounded-lg shadow-md p-4 mb-6">
-          <h3 className="text-lg font-bold text-navy mb-4 border-b-2 border-rouge pb-2">Filtres</h3>
-          <div className="grid grid-cols-5 gap-4">
+        <div className="p-3 border-b border-border bg-surface">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             <div>
-              <label className="block text-sm font-semibold text-navy mb-2">Type</label>
+              <label className="block text-xs font-semibold text-navy mb-1">Type</label>
               <select
                 value={filtreType}
                 onChange={(e) => setFiltreType(e.target.value)}
-                className="w-full px-3 py-2 border border-argent rounded-lg focus:outline-none focus:border-rouge"
+                className="w-full h-9 px-2.5 text-sm border border-border rounded-[var(--radius-ui)] focus:outline-none focus:border-rouge bg-surface"
               >
                 <option value="">Tous</option>
                 {TYPES.map(type => <option key={type} value={type}>{type}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-2">Statut</label>
+              <label className="block text-xs font-semibold text-navy mb-1">Statut</label>
               <select
                 value={filtreStatut}
                 onChange={(e) => setFiltreStatut(e.target.value)}
-                className="w-full px-3 py-2 border border-argent rounded-lg focus:outline-none focus:border-rouge"
+                className="w-full h-9 px-2.5 text-sm border border-border rounded-[var(--radius-ui)] focus:outline-none focus:border-rouge bg-surface"
               >
                 <option value="">Tous</option>
                 {STATUTS.map(statut => <option key={statut} value={statut}>{statut === 'EN_ATTENTE' ? 'En attente' : statut}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-2">Date début</label>
+              <label className="block text-xs font-semibold text-navy mb-1">Date début</label>
               <input
                 type="date"
                 value={filtreDateDebut}
                 onChange={(e) => setFiltreDateDebut(e.target.value)}
-                className="w-full px-3 py-2 border border-argent rounded-lg focus:outline-none focus:border-rouge"
+                className="w-full h-9 px-2.5 text-sm border border-border rounded-[var(--radius-ui)] focus:outline-none focus:border-rouge bg-surface"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-2">Date fin</label>
+              <label className="block text-xs font-semibold text-navy mb-1">Date fin</label>
               <input
                 type="date"
                 value={filtreDateFin}
                 onChange={(e) => setFiltreDateFin(e.target.value)}
-                className="w-full px-3 py-2 border border-argent rounded-lg focus:outline-none focus:border-rouge"
+                className="w-full h-9 px-2.5 text-sm border border-border rounded-[var(--radius-ui)] focus:outline-none focus:border-rouge bg-surface"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-navy mb-2">Client</label>
+              <label className="block text-xs font-semibold text-navy mb-1">Client</label>
               <select
                 value={filtreClient}
                 onChange={(e) => setFiltreClient(e.target.value)}
-                className="w-full px-3 py-2 border border-argent rounded-lg focus:outline-none focus:border-rouge"
+                className="w-full h-9 px-2.5 text-sm border border-border rounded-[var(--radius-ui)] focus:outline-none focus:border-rouge bg-surface"
               >
                 <option value="">Tous</option>
                 {clients.map(client => (
@@ -849,14 +883,14 @@ export default function ListeDevis() {
         </div>
 
         {vueGroupee ? (
-          <div className="space-y-6">
+          <div className="divide-y divide-border">
             {devisGroupes.length === 0 ? (
-              <div className="bg-surface rounded-lg shadow-md p-8 text-center text-gray-500 font-semibold">
+              <div className="p-8 text-center text-gray-500 font-semibold">
                 Aucun devis ne correspond aux filtres appliqués.
               </div>
             ) : (
               devisGroupes.map((groupeClient) => (
-                <div key={groupeClient.clientNom} className="bg-surface rounded-lg shadow-md overflow-hidden border border-argent">
+                <div key={groupeClient.clientNom} className="bg-surface">
                   {/* En-tête Client */}
                   <div className="bg-navy text-white px-6 py-4 flex justify-between items-center flex-wrap gap-2">
                     <h4 className="text-lg font-bold flex items-center gap-2">
@@ -890,14 +924,14 @@ export default function ListeDevis() {
                         <div className="overflow-x-auto">
                           <table className="w-full text-sm border-collapse">
                             <thead>
-                              <tr className="bg-surfaceMuted text-navy font-bold border-b border-argent">
-                                <th className="px-4 py-2 text-left">N° Devis</th>
-                                <th className="px-4 py-2 text-left">Date</th>
-                                <th className="px-4 py-2 text-left">Objet</th>
-                                <th className="px-4 py-2 text-left">Montant TTC</th>
-                                <th className="px-4 py-2 text-left">Statut</th>
-                                <th className="px-4 py-2 text-left">Établi par</th>
-                                <th className="px-4 py-2 text-left">Actions</th>
+                              <tr className="bg-surfaceMuted text-navy font-bold border-b border-argent text-xs">
+                                <th className="px-2 py-2 text-left">N° Devis</th>
+                                <th className="px-2 py-2 text-left">Date</th>
+                                <th className="px-2 py-2 text-left">Objet</th>
+                                <th className="px-2 py-2 text-left">Montant TTC</th>
+                                <th className="px-2 py-2 text-left">Statut</th>
+                                <th className="px-2 py-2 text-left">Établi par</th>
+                                <th className="px-2 py-2 text-left sticky right-0 z-10 bg-surfaceMuted shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)]">Actions</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -913,68 +947,50 @@ export default function ListeDevis() {
 
                                 return (
                                   <tr key={d.id} className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
-                                    <td className="px-4 py-2 font-bold text-navy border-b border-argent">{d.numero}</td>
-                                    <td className="px-4 py-2 border-b border-argent whitespace-nowrap">{formatDate(d.date)}</td>
-                                    <td className="px-4 py-2 border-b border-argent max-w-[200px] truncate" title={d.objet}>{d.objet || '—'}</td>
-                                    <td className="px-4 py-2 font-bold text-rouge border-b border-argent whitespace-nowrap">{formatFCFA(d.ttc || 0)}</td>
-                                    <td className="px-4 py-2 border-b border-argent">
-                                      <div className="flex flex-col gap-1 max-w-[130px]">
-                                        <span className={`${config.bg} ${config.text} px-2 py-0.5 rounded-full text-xs font-bold text-center`}>
+                                    <td className="px-2.5 py-2 font-bold text-navy border-b border-argent whitespace-nowrap">{d.numero}</td>
+                                    <td className="px-2.5 py-2 border-b border-argent whitespace-nowrap tabular-nums">{formatDate(d.date)}</td>
+                                    <td className="px-2.5 py-2 border-b border-argent max-w-[300px] truncate" title={d.objet}>{d.objet || '—'}</td>
+                                    <td className="px-2.5 py-2 font-bold text-rouge border-b border-argent whitespace-nowrap tabular-nums">{formatFCFA(d.ttc || 0)}</td>
+                                    <td className="px-2.5 py-2 border-b border-argent">
+                                      {d.statut === 'FACTURE' ? (
+                                        <span className={`${config.bg} ${config.text} inline-block px-2 py-1 rounded text-xs font-bold whitespace-nowrap`}>
                                           {config.label}
                                         </span>
-                                        {d.statut !== 'FACTURE' && (
-                                          <select
-                                            value={d.statut}
-                                            onChange={(e) => handleChangerStatut(d, e.target.value)}
-                                            className="text-xs px-1 py-0.5 border border-argent rounded focus:outline-none focus:border-rouge bg-surface cursor-pointer"
-                                          >
-                                            <option value="BROUILLON">📝 Brouillon</option>
-                                            <option value="EN_ATTENTE">⏳ En attente</option>
-                                            <option value="VALIDE">✅ Valider</option>
-                                            <option value="ANNULE">❌ Annuler</option>
-                                          </select>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="px-4 py-2 border-b border-argent text-navy">{d.etabliPar || 'Utilisateur'}</td>
-                                    <td className="px-4 py-2 border-b border-argent">
-                                      <div className="flex gap-2 flex-wrap">
-                                        <button
-                                          onClick={() => handleVoir(d)}
-                                          className="px-2 py-1 bg-bleu text-white rounded hover:bg-opacity-90 text-xs"
-                                          title="Voir"
+                                      ) : (
+                                        <select
+                                          value={d.statut}
+                                          onChange={(e) => handleChangerStatut(d, e.target.value)}
+                                          aria-label={`Statut du devis ${d.numero}`}
+                                          className={`${config.bg} ${config.text} text-xs font-bold px-2 py-1 rounded cursor-pointer focus:outline-none focus:ring-2 focus:ring-navy whitespace-nowrap`}
                                         >
-                                          👁
-                                        </button>
+                                          <option value="BROUILLON" className="bg-surface text-navy">📝 Brouillon</option>
+                                          <option value="EN_ATTENTE" className="bg-surface text-navy">⏳ En attente</option>
+                                          <option value="VALIDE" className="bg-surface text-navy">✅ Validé</option>
+                                          <option value="ANNULE" className="bg-surface text-navy">❌ Annulé</option>
+                                        </select>
+                                      )}
+                                    </td>
+                                    <td className="px-2 py-2 border-b border-argent text-navy text-xs whitespace-nowrap">{d.etabliPar || 'Utilisateur'}</td>
+                                    <td className={`px-2 py-2 border-b border-argent sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}`}>
+                                      <div className="flex items-center gap-1 flex-nowrap whitespace-nowrap">
                                         <button
                                           onClick={() => handleModifier(d)}
-                                          className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+                                          className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
                                           title="Modifier"
                                         >
                                           📝
                                         </button>
                                         <button
-                                          onClick={() => handleExportPDF(d)}
-                                          className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
-                                          title="PDF"
-                                        >
-                                          📄
-                                        </button>
-                                        <button
                                           onClick={() => handlePrintDevis(d)}
-                                          className="px-2 py-1 bg-navy text-white rounded hover:bg-opacity-90 text-xs"
+                                          className="w-7 h-7 flex items-center justify-center bg-navy text-white rounded hover:bg-opacity-90 text-xs"
                                           title="Imprimer"
                                         >
                                           🖨️
                                         </button>
-{d.statut !== 'ACCEPTE' && d.statut !== 'FACTURE' && (
-  <button onClick={() => setShowSignaturePad(d.id)} className="px-2 py-1 bg-green-500 text-white rounded hover:bg-opacity-90 text-xs" title="Faire Signer le Devis">
-    âœ ï¸ 
-  </button>
-)}
-{d.statut !== 'FACTURE' && (
-  <button onClick={() => handleConvertirEnFacture(d)}
-                                            className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+                                        {d.statut !== 'FACTURE' && (
+                                          <button
+                                            onClick={() => handleConvertirEnFacture(d)}
+                                            className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
                                             title="Convertir en Facture"
                                           >
                                             🔄
@@ -983,7 +999,7 @@ export default function ListeDevis() {
                                         {d.statut === 'BROUILLON' && (
                                           <button
                                             onClick={() => handleChangerStatut(d, 'VALIDE')}
-                                            className="px-2 py-1 bg-vert text-white rounded hover:bg-opacity-90 text-xs"
+                                            className="w-7 h-7 flex items-center justify-center bg-vert text-white rounded hover:bg-opacity-90 text-xs"
                                             title="Valider"
                                           >
                                             ✓
@@ -992,7 +1008,7 @@ export default function ListeDevis() {
                                         {d.statut === 'BROUILLON' && (
                                           <button
                                             onClick={() => handleChangerStatut(d, 'ANNULE')}
-                                            className="px-2 py-1 bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
+                                            className="w-7 h-7 flex items-center justify-center bg-rouge text-white rounded hover:bg-opacity-90 text-xs"
                                             title="Annuler"
                                           >
                                             ✕
@@ -1000,7 +1016,7 @@ export default function ListeDevis() {
                                         )}
                                         <button
                                           onClick={() => handleSupprimer(d)}
-                                          className="px-2 py-1 bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
+                                          className="w-7 h-7 flex items-center justify-center bg-gray-600 text-white rounded hover:bg-opacity-90 text-xs"
                                           title="Supprimer"
                                         >
                                           🗑️
@@ -1021,19 +1037,19 @@ export default function ListeDevis() {
             )}
           </div>
         ) : (
-          <div className="bg-surface rounded-lg shadow-md overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="w-full min-w-0 bg-surface">
+            <div className="overflow-x-auto w-full">
               <table className="w-full border-collapse">
                 <thead>
                   {table.getHeaderGroups().map(headerGroup => (
-                    <tr key={headerGroup.id} className="bg-navy text-white">
+                    <tr key={headerGroup.id} className="bg-navy text-white text-xs">
                       {headerGroup.headers.map(header => (
                         <th
                           key={header.id}
-                          className="px-4 py-3 text-left font-bold cursor-pointer hover:bg-opacity-90"
+                          className={`px-2.5 py-2 text-left font-bold cursor-pointer hover:bg-opacity-90 whitespace-nowrap ${header.column.id === 'actions' ? 'sticky right-0 z-10 bg-navy shrink-0 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.2)]' : ''}`}
                           onClick={header.column.getToggleSortingHandler()}
                         >
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1">
                             {flexRender(header.column.columnDef.header, header.getContext())}
                             {header.column.getIsSorted() && (
                               <span>{header.column.getIsSorted() === 'asc' ? '↑' : '↓'}</span>
@@ -1051,7 +1067,10 @@ export default function ListeDevis() {
                       className={index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}
                     >
                       {row.getVisibleCells().map(cell => (
-                        <td key={cell.id} className="px-4 py-3 border-b border-argent">
+                        <td
+                          key={cell.id}
+                          className={`px-2.5 py-2 border-b border-argent ${cell.column.id === 'actions' ? `sticky right-0 z-10 shrink-0 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}` : ''}`}
+                        >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       ))}
@@ -1091,7 +1110,7 @@ export default function ListeDevis() {
       {showModalVoir && devisSelectionne && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm">
           <div className="absolute inset-0" onClick={() => setShowModalVoir(false)}></div>
-          <div className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[95vh] overflow-hidden border border-gray-100">
+          <div className="relative bg-surface rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[90dvh] overflow-hidden border border-gray-100">
             
             {/* EN-TÊTE FIXE */}
             <div className="shrink-0 bg-gradient-to-r from-navy to-blue-800 text-white p-6 shadow-md z-10 flex justify-between items-center">
@@ -1101,7 +1120,7 @@ export default function ListeDevis() {
                 </h2>
                 <p className="text-blue-200 text-sm mt-1">Aperçu complet du devis</p>
               </div>
-              <button type="button" onClick={() => setShowModalVoir(false)} className="text-white/70 hover:text-white text-4xl leading-none transition-colors">&times;</button>
+              <button type="button" onClick={() => setShowModalVoir(false)} className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white text-2xl leading-none transition-colors shrink-0" aria-label="Fermer">&times;</button>
             </div>
 
             {/* CONTENU DÉFILANT */}
@@ -1254,8 +1273,8 @@ export default function ListeDevis() {
                             <th className="px-3 py-2 text-left">Désignation</th>
                             <th className="px-3 py-2 text-center w-10">U</th>
                             <th className="px-3 py-2 text-center w-14">Qté</th>
-                            <th className="px-3 py-2 text-right w-28">P.U. (FCFA)</th>
-                            <th className="px-3 py-2 text-right w-32">Montant (FCFA)</th>
+                            <th className="px-3 py-2 text-right w-28">P.U.</th>
+                            <th className="px-3 py-2 text-right w-32">Montant</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1267,17 +1286,17 @@ export default function ListeDevis() {
                               <tr key={idx} className={idx % 2 === 0 ? 'bg-surface' : 'bg-navyClair'}>
                                 <td className="px-3 py-2 text-center text-gray-500">{idx + 1}</td>
                                 <td className="px-3 py-2">
-                                  <span className="font-medium">{ligne.designation || '—'}</span>
+                                  <span className="font-medium">{ligne.designation || '-'}</span>
                                   {ligne.ml ? <span className="text-xs text-blue-500 ml-1 font-semibold">· ML: {ligne.ml}</span> : null}
                                   {ligne.pt ? <span className="text-xs text-blue-500 ml-1 font-semibold">· PT: {ligne.pt}</span> : null}
                                   {ligne.epaisseur ? <span className="text-xs text-blue-500 ml-1">· Ép. {ligne.epaisseur}mm</span> : null}
                                   {ligne.typeTole ? <span className="text-xs text-blue-500 ml-1">· {ligne.typeTole}</span> : null}
                                   {ligne.typeTuyau ? <span className="text-xs text-blue-500 ml-1">· {ligne.typeTuyau}</span> : null}
                                 </td>
-                                <td className="px-3 py-2 text-center text-gray-600">{ligne.unite || '—'}</td>
+                                <td className="px-3 py-2 text-center text-gray-600">{ligne.unite || '-'}</td>
                                 <td className="px-3 py-2 text-center font-bold" style={{ color: 'var(--color-primary)' }}>{qte}</td>
-                                <td className="px-3 py-2 text-right">{formatFCFA(pu)}</td>
-                                <td className="px-3 py-2 text-right font-bold" style={{ color: 'var(--color-primary)' }}>{formatFCFA(montant)}</td>
+                                <td className="px-3 py-2 text-right">{formatNumberPoints(pu)}</td>
+                                <td className="px-3 py-2 text-right font-bold" style={{ color: 'var(--color-primary)' }}>{formatNumberPoints(montant)}</td>
                               </tr>
                             )
                           })}
@@ -1292,40 +1311,37 @@ export default function ListeDevis() {
               <div className="border rounded-lg overflow-hidden">
                 <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-widest text-white flex items-center justify-between" style={{ background: 'var(--color-primary)' }}>
                   <span>Récapitulatif financier</span>
-                  <span className="text-xs opacity-70 font-normal">Montants en Francs CFA (FCFA)</span>
+                  <span className="text-xs opacity-70 font-normal">Devise : FCFA</span>
                 </div>
                 <table className="w-full text-sm">
                   <tbody>
                     {devisSelectionne.montantBrut > 0 && devisSelectionne.remise > 0 && (<>
                       <tr className="border-b border-gray-100" style={{ background: '#f8f9ff' }}>
                         <td className="px-4 py-2 text-gray-500">📋 Sous-total des prestations (avant remise)</td>
-                        <td className="px-4 py-2 text-right font-semibold text-gray-700 w-44">{formatFCFA(devisSelectionne.montantBrut)}</td>
+                        <td className="px-4 py-2 text-right font-semibold text-gray-700 w-44">{formatNumberPoints(devisSelectionne.montantBrut)}</td>
                       </tr>
                       <tr className="border-b border-red-100" style={{ background: '#fff5f5' }}>
                         <td className="px-4 py-2 text-red-600">🏷️ Remise commerciale accordée</td>
-                        <td className="px-4 py-2 text-right font-semibold text-red-600 w-44">− {formatFCFA(devisSelectionne.remise)}</td>
+                        <td className="px-4 py-2 text-right font-semibold text-red-600 w-44">− {formatNumberPoints(devisSelectionne.remise)}</td>
                       </tr>
                     </>)}
                     <tr className="border-b border-blue-100" style={{ background: '#dce6f1' }}>
                       <td className="px-4 py-2 font-semibold" style={{ color: 'var(--color-primary)' }}>
                         💼 Montant Hors Taxes (HT)
-                        <span className="ml-2 text-xs font-normal text-gray-500">— base imposable</span>
                       </td>
-                      <td className="px-4 py-2 text-right font-bold w-44" style={{ color: 'var(--color-primary)' }}>{formatFCFA(devisSelectionne.montantHT)}</td>
+                      <td className="px-4 py-2 text-right font-bold w-44" style={{ color: 'var(--color-primary)' }}>{formatNumberPoints(devisSelectionne.montantHT)}</td>
                     </tr>
                     {devisSelectionne.montantTVA > 0 && (
                       <tr className="border-b border-rouge-100" style={{ background: '#fff8f0' }}>
                         <td className="px-4 py-2 text-rouge-700">
                           🧾 TVA appliquée (taux 18%)
-                          <span className="ml-2 text-xs font-normal text-gray-400">— taxe sur la valeur ajoutée</span>
                         </td>
-                        <td className="px-4 py-2 text-right font-bold text-rouge-700 w-44">{formatFCFA(devisSelectionne.montantTVA)}</td>
+                        <td className="px-4 py-2 text-right font-bold text-rouge-700 w-44">{formatNumberPoints(devisSelectionne.montantTVA)}</td>
                       </tr>
                     )}
                     <tr className="text-white" style={{ background: 'var(--color-primary)' }}>
                       <td className="px-4 py-3 font-bold text-base">
                         ✅ MONTANT TOTAL À PAYER (TTC)
-                        <div className="text-xs font-normal opacity-75 mt-0.5">Toutes taxes comprises — net à régler</div>
                       </td>
                       <td className="px-4 py-3 text-right font-bold text-lg w-44">{formatFCFA(devisSelectionne.montantTTC)}</td>
                     </tr>
@@ -1372,15 +1388,18 @@ export default function ListeDevis() {
                 </div>
               </div>
 
-              {/* Boutons d'action */}
-              <div className="flex flex-wrap justify-end gap-3 pt-4 border-t">
+            </div>
+
+              {/* Boutons d'action fixes */}
+              <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 px-6 py-3 border-t border-border bg-surface">
                 {isDevisEnAttente(devisSelectionne.statut) && (
                   <button
+                    type="button"
                     onClick={() => {
                       handleChangerStatut(devisSelectionne, 'VALIDE')
                       setShowModalVoir(false)
                     }}
-                    className="px-4 py-2 rounded font-semibold text-white"
+                    className="shrink-0 px-4 py-2 rounded font-semibold text-white opacity-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                     style={{ backgroundColor: 'var(--color-success)' }}
                   >
                     ✅ Valider
@@ -1388,11 +1407,12 @@ export default function ListeDevis() {
                 )}
                 {isDevisEnAttente(devisSelectionne.statut) && (
                   <button
+                    type="button"
                     onClick={() => {
                       handleChangerStatut(devisSelectionne, 'ANNULE')
                       setShowModalVoir(false)
                     }}
-                    className="px-4 py-2 rounded font-semibold text-white"
+                    className="shrink-0 px-4 py-2 rounded font-semibold text-white opacity-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                     style={{ backgroundColor: '#DC2626' }}
                   >
                     ❌ Annuler
@@ -1400,44 +1420,47 @@ export default function ListeDevis() {
                 )}
                 {devisSelectionne.statut !== 'FACTURE' && devisSelectionne.statut !== 'ANNULE' && (
                   <button
+                    type="button"
                     onClick={() => {
                       setShowModalVoir(false)
                       handleConvertirEnFacture(devisSelectionne)
                     }}
-                    className="px-4 py-2 rounded font-semibold text-white"
+                    className="shrink-0 px-4 py-2 rounded font-semibold text-white opacity-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                     style={{ backgroundColor: 'var(--color-accent)' }}
                   >
                     🔄 Convertir en Facture
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => {
                     handlePrintDevis(devisSelectionne)
                   }}
-                  className="px-4 py-2 rounded font-semibold text-white"
+                  className="shrink-0 px-4 py-2 rounded font-semibold text-white opacity-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                   style={{ backgroundColor: 'var(--color-primary)' }}
                 >
                   🖨️ Imprimer
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     setShowModalVoir(false)
                     handleModifier(devisSelectionne)
                   }}
-                  className="px-4 py-2 rounded font-semibold text-white"
+                  className="shrink-0 px-4 py-2 rounded font-semibold text-white opacity-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                   style={{ backgroundColor: 'var(--color-secondary)' }}
                 >
                   Modifier
                 </button>
                 <button
+                  type="button"
                   onClick={() => setShowModalVoir(false)}
-                  className="px-4 py-2 rounded font-semibold"
+                  className="shrink-0 px-4 py-2 rounded font-semibold border border-slate-300 opacity-100 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                   style={{ backgroundColor: 'var(--color-surface-muted)', color: 'var(--color-primary)' }}
                 >
                   Fermer
                 </button>
               </div>
-            </div>
           </div>
         </div>
       )}

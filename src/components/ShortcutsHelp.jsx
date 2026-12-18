@@ -10,8 +10,7 @@ export default function ShortcutsHelp() {
     <>
       <button
         onClick={() => setShowHelp(true)}
-        className="p-2 rounded-lg transition-all hover:bg-opacity-10 hover:bg-bleu"
-        style={{ color: 'var(--color-primary)' }}
+        className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-navy font-bold shadow-xs transition-all"
         title="Raccourcis clavier (Alt + ?)"
       >
         <Keyboard size={20} />

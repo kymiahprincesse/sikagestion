@@ -61,8 +61,10 @@ export default function ModalConversion({ ao, onClose }) {
         <div className="bg-navy text-white px-6 py-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">Convertir en Devis</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-white hover:text-rouge transition text-2xl"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white transition text-2xl leading-none shrink-0"
+            aria-label="Fermer"
           >
             ×
           </button>

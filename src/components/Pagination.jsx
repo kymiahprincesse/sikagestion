@@ -66,8 +66,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(1)}
           disabled={currentPage === 1}
-          className="p-2 rounded-lg transition-all disabled:opacity-30 disabled:cursor-not-allowed hover:bg-opacity-10 hover:bg-bleu"
-          style={{ color: 'var(--color-primary)' }}
+          className="p-2 rounded-lg border border-slate-300 bg-white text-navy font-semibold shadow-xs hover:bg-slate-100 hover:border-bleu transition-all disabled:opacity-30 disabled:cursor-not-allowed"
           title="Première page"
         >
           <ChevronsLeft size={18} />
@@ -76,8 +75,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="p-2 rounded-lg transition-all disabled:opacity-30 disabled:cursor-not-allowed hover:bg-opacity-10 hover:bg-bleu"
-          style={{ color: 'var(--color-primary)' }}
+          className="p-2 rounded-lg border border-slate-300 bg-white text-navy font-semibold shadow-xs hover:bg-slate-100 hover:border-bleu transition-all disabled:opacity-30 disabled:cursor-not-allowed"
           title="Page précédente"
         >
           <ChevronLeft size={18} />
@@ -86,21 +84,16 @@ export default function Pagination({
         <div className="flex items-center gap-1">
           {getPageNumbers().map((page, index) => (
             page === '...' ? (
-              <span key={`ellipsis-${index}`} className="px-3 py-1" style={{ color: 'var(--color-border)' }}>...</span>
+              <span key={`ellipsis-${index}`} className="px-3 py-1 text-slate-400 font-bold">...</span>
             ) : (
               <button
                 key={page}
                 onClick={() => onPageChange(page)}
-                className={`px-3 py-1 rounded-lg font-medium transition-all ${
+                className={`px-3.5 py-1.5 rounded-lg font-bold transition-all shadow-xs ${
                   currentPage === page
-                    ? 'text-white'
-                    : 'hover:bg-opacity-10 hover:bg-bleu'
+                    ? 'bg-rouge text-white border border-rouge shadow-sm'
+                    : 'bg-white text-navy border border-slate-300 hover:bg-slate-100 hover:border-bleu'
                 }`}
-                style={
-                  currentPage === page
-                    ? { backgroundColor: 'var(--color-accent)', color: 'white' }
-                    : { color: 'var(--color-primary)' }
-                }
               >
                 {page}
               </button>
@@ -111,8 +104,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="p-2 rounded-lg transition-all disabled:opacity-30 disabled:cursor-not-allowed hover:bg-opacity-10 hover:bg-bleu"
-          style={{ color: 'var(--color-primary)' }}
+          className="p-2 rounded-lg border border-slate-300 bg-white text-navy font-semibold shadow-xs hover:bg-slate-100 hover:border-bleu transition-all disabled:opacity-30 disabled:cursor-not-allowed"
           title="Page suivante"
         >
           <ChevronRight size={18} />
@@ -121,8 +113,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage === totalPages}
-          className="p-2 rounded-lg transition-all disabled:opacity-30 disabled:cursor-not-allowed hover:bg-opacity-10 hover:bg-bleu"
-          style={{ color: 'var(--color-primary)' }}
+          className="p-2 rounded-lg border border-slate-300 bg-white text-navy font-semibold shadow-xs hover:bg-slate-100 hover:border-bleu transition-all disabled:opacity-30 disabled:cursor-not-allowed"
           title="Dernière page"
         >
           <ChevronsRight size={18} />

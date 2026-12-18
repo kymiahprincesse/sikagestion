@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 
 export default function Breadcrumb({ items }) {
   return (
-    <nav className="bg-surface px-4 py-2 rounded-lg shadow-sm border border-argent mb-4">
-      <ol className="flex items-center gap-2 text-sm">
+    <nav className="bg-surface px-[var(--gutter)] py-2 border border-border rounded-t-[var(--radius-ui)] border-b-0">
+      <ol className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
         {items.map((item, index) => (
           <li key={index} className="flex items-center gap-2">
             {index > 0 && <span className="text-rouge font-bold">›</span>}

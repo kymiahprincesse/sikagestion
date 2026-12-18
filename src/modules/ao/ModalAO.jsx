@@ -112,14 +112,16 @@ export default function ModalAO({ ao, onClose }) {
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-surface rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-surface rounded-lg shadow-xl max-w-4xl w-full max-h-[90dvh] overflow-y-auto">
         <div className="bg-navy text-white px-6 py-4 flex items-center justify-between sticky top-0">
           <h2 className="text-xl font-bold">
             {ao ? 'Modifier l\'Appel d\'Offres' : 'Nouvel Appel d\'Offres'}
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-white hover:text-rouge transition text-2xl"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white transition text-2xl leading-none shrink-0"
+            aria-label="Fermer"
           >
             ×
           </button>

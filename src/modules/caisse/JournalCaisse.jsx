@@ -508,15 +508,15 @@ const JournalCaisse = () => {
                           <div className="overflow-x-auto">
                             <table className="w-full border-collapse text-sm">
                               <thead>
-                                <tr className="bg-surfaceMuted text-textMain">
-                                  <th className="border-b border-border px-4 py-2 text-left">Date</th>
-                                  <th className="border-b border-border px-4 py-2 text-left">Référence</th>
-                                  <th className="border-b border-border px-4 py-2 text-left">Description / Bénéficiaire</th>
-                                  <th className="border-b border-border px-4 py-2 text-left">Catégorie</th>
-                                  <th className="border-b border-border px-4 py-2 text-right text-success">Encaissement</th>
-                                  <th className="border-b border-border px-4 py-2 text-right text-accent">Décaissement</th>
-                                  <th className="border-b border-border px-4 py-2 text-right">Solde cumulé</th>
-                                  <th className="border-b border-border px-2 py-2 text-center w-12"></th>
+                                <tr className="bg-surfaceMuted text-textMain text-xs">
+                                  <th className="border-b border-border px-2.5 py-2 text-left">Date</th>
+                                  <th className="border-b border-border px-2.5 py-2 text-left">Référence</th>
+                                  <th className="border-b border-border px-2.5 py-2 text-left">Description / Bénéficiaire</th>
+                                  <th className="border-b border-border px-2.5 py-2 text-left">Catégorie</th>
+                                  <th className="border-b border-border px-2.5 py-2 text-right text-success">Encaissement</th>
+                                  <th className="border-b border-border px-2.5 py-2 text-right text-accent">Décaissement</th>
+                                  <th className="border-b border-border px-2.5 py-2 text-right">Solde cumulé</th>
+                                  <th className="border-b border-border px-2 py-2 text-center w-10"></th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -630,15 +630,15 @@ const JournalCaisse = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-sm">
                     <thead>
-                      <tr className="bg-primary text-white">
-                        <th className="border border-border px-4 py-3 text-left">Date</th>
-                        <th className="border border-border px-4 py-3 text-left">Pièce</th>
-                        <th className="border border-border px-4 py-3 text-left">Type</th>
-                        <th className="border border-border px-4 py-3 text-left">Libellé</th>
-                        <th className="border border-border px-4 py-3 text-left">Cpte Débit</th>
-                        <th className="border border-border px-4 py-3 text-left">Cpte Crédit</th>
-                        <th className="border border-border px-4 py-3 text-right text-[#4ade80]">Débit</th>
-                        <th className="border border-border px-4 py-3 text-right text-[#fca5a5]">Crédit</th>
+                      <tr className="bg-primary text-white text-xs sm:text-sm">
+                        <th className="border border-border px-2.5 py-2.5 text-left">Date</th>
+                        <th className="border border-border px-2.5 py-2.5 text-left">Pièce</th>
+                        <th className="border border-border px-2.5 py-2.5 text-left">Type</th>
+                        <th className="border border-border px-2.5 py-2.5 text-left">Libellé</th>
+                        <th className="border border-border px-2.5 py-2.5 text-left">Cpte Débit</th>
+                        <th className="border border-border px-2.5 py-2.5 text-left">Cpte Crédit</th>
+                        <th className="border border-border px-2.5 py-2.5 text-right text-[#4ade80]">Débit</th>
+                        <th className="border border-border px-2.5 py-2.5 text-right text-[#fca5a5]">Crédit</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -657,18 +657,18 @@ const JournalCaisse = () => {
                         .sort((a, b) => new Date(b.date) - new Date(a.date))
                         .map((e, idx) => (
                           <tr key={e.id} className={`${idx % 2 === 0 ? 'bg-surface' : 'bg-surfaceMuted'} hover:bg-[var(--color-accent-light)] transition-colors`}>
-                            <td className="border border-border px-4 py-2 whitespace-nowrap">{new Date(e.date).toLocaleDateString('fr-FR')}</td>
-                            <td className="border border-border px-4 py-2 font-mono text-xs text-secondary">{e.pieceComptable || '—'}</td>
-                            <td className="border border-border px-4 py-2">
+                            <td className="border border-border px-2.5 py-2 whitespace-nowrap">{new Date(e.date).toLocaleDateString('fr-FR')}</td>
+                            <td className="border border-border px-2.5 py-2 font-mono text-xs text-secondary">{e.pieceComptable || '—'}</td>
+                            <td className="border border-border px-2.5 py-2">
                               <span className="text-xs px-2 py-0.5 rounded-full bg-surfaceMuted text-textMain font-semibold">{e.type || '—'}</span>
                             </td>
-                            <td className="border border-border px-4 py-2 max-w-xs truncate">{e.libelle || '—'}</td>
-                            <td className="border border-border px-4 py-2 font-mono text-xs">{e.compteDebit || '—'}</td>
-                            <td className="border border-border px-4 py-2 font-mono text-xs">{e.compteCredit || '—'}</td>
-                            <td className="border border-border px-4 py-2 text-right font-semibold text-success">
+                            <td className="border border-border px-2.5 py-2 max-w-xs truncate">{e.libelle || '—'}</td>
+                            <td className="border border-border px-2.5 py-2 font-mono text-xs">{e.compteDebit || '—'}</td>
+                            <td className="border border-border px-2.5 py-2 font-mono text-xs">{e.compteCredit || '—'}</td>
+                            <td className="border border-border px-2.5 py-2 text-right font-semibold text-success whitespace-nowrap">
                               {e.montantDebit > 0 ? formatFCFA(e.montantDebit) : '—'}
                             </td>
-                            <td className="border border-border px-4 py-2 text-right font-semibold text-accent">
+                            <td className="border border-border px-2.5 py-2 text-right font-semibold text-accent whitespace-nowrap">
                               {e.montantCredit > 0 ? formatFCFA(e.montantCredit) : '—'}
                             </td>
                           </tr>
@@ -706,15 +706,15 @@ const JournalCaisse = () => {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead>
-                    <tr className="bg-primary text-white">
-                      <th className="border border-border px-4 py-3 text-left">Période</th>
-                      <th className="border border-border px-4 py-3 text-center">Du</th>
-                      <th className="border border-border px-4 py-3 text-center">Au</th>
-                      <th className="border border-border px-4 py-3 text-right">Solde Ouverture</th>
-                      <th className="border border-border px-4 py-3 text-right text-[#4ade80]">Encaissements</th>
-                      <th className="border border-border px-4 py-3 text-right text-[#fca5a5]">Décaissements</th>
-                      <th className="border border-border px-4 py-3 text-right">Solde Clôture</th>
-                      <th className="border border-border px-4 py-3 text-center">Opérations</th>
+                    <tr className="bg-primary text-white text-xs sm:text-sm">
+                      <th className="border border-border px-2.5 py-2.5 text-left">Période</th>
+                      <th className="border border-border px-2.5 py-2.5 text-center">Du</th>
+                      <th className="border border-border px-2.5 py-2.5 text-center">Au</th>
+                      <th className="border border-border px-2.5 py-2.5 text-right">Solde Ouverture</th>
+                      <th className="border border-border px-2.5 py-2.5 text-right text-[#4ade80]">Encaissements</th>
+                      <th className="border border-border px-2.5 py-2.5 text-right text-[#fca5a5]">Décaissements</th>
+                      <th className="border border-border px-2.5 py-2.5 text-right">Solde Clôture</th>
+                      <th className="border border-border px-2.5 py-2.5 text-center">Opérations</th>
                     </tr>
                   </thead>
                   <tbody>

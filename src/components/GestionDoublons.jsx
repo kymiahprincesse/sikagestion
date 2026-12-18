@@ -91,7 +91,7 @@ export default function GestionDoublons({ onClose, type = 'devis' }) {
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4 sm:p-6">
       <div className="fixed inset-0" onClick={onClose}></div>
-      <div className="relative bg-surface rounded-lg shadow-xl w-full max-w-5xl mx-auto my-4 sm:my-8 flex flex-col overflow-hidden">
+      <div className="relative bg-surface rounded-lg shadow-xl w-full max-w-5xl mx-auto my-4 sm:my-8 flex flex-col max-h-[90dvh] overflow-hidden">
         {/* En-tête */}
         <div className="bg-gradient-to-r from-blue-900 to-blue-800 text-white p-4 flex justify-between items-center">
           <div className="flex items-center gap-3">
@@ -135,7 +135,7 @@ export default function GestionDoublons({ onClose, type = 'devis' }) {
           <button
             onClick={() => analyserDoublons()}
             disabled={chargement}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
+            className="px-4 py-2 bg-bleu text-white rounded-lg hover:bg-blue-700 font-bold shadow-sm disabled:opacity-50 flex items-center gap-2"
           >
             <Search className="w-4 h-4" />
             Analyser
@@ -144,7 +144,7 @@ export default function GestionDoublons({ onClose, type = 'devis' }) {
           <button
             onClick={handleNettoyageAuto}
             disabled={chargement || doublons.length === 0}
-            className="px-4 py-2 bg-rouge-600 text-white rounded-lg hover:bg-rouge-700 disabled:opacity-50 flex items-center gap-2"
+            className="px-4 py-2 bg-rouge text-white rounded-lg hover:bg-red-700 font-bold shadow-sm disabled:opacity-50 flex items-center gap-2"
           >
             <Trash2 className="w-4 h-4" />
             Nettoyage Auto
@@ -255,14 +255,15 @@ export default function GestionDoublons({ onClose, type = 'devis' }) {
         </div>
 
         {/* Pied de page */}
-        <div className="border-t p-4 bg-background flex justify-between items-center">
+        <div className="shrink-0 border-t px-4 py-3 bg-surface flex flex-wrap justify-between items-center gap-2">
           <div className="text-sm text-gray-600">
             {doublonsFiltrés.length} groupe(s) affiché(s) sur {doublons.length} total
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
+              type="button"
               onClick={onClose}
-              className="px-4 py-2 border rounded-lg hover:bg-gray-100"
+              className="shrink-0 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 rounded-lg font-medium opacity-100 transition-colors"
             >
               Fermer
             </button>

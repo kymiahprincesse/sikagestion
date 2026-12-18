@@ -9,6 +9,8 @@ import { formatDateLong, formatFCFA, generateSecureId } from '../../utils/format
 import { printDevisHTML } from '../../utils/devisTemplate'
 import { useNavigate, useLocation } from 'react-router-dom'
 import DesignationInput from '../../components/DesignationInput'
+import { useDevisDraft } from '../../hooks/useDevisDraft'
+import BrouillonAlerte from '../../components/BrouillonAlerte'
 
 const TYPES_TOLE = [
   'Galvanisé',
@@ -33,7 +35,7 @@ const nouvelleLigne = () => ({ ...LIGNE_VIDE, id: generateSecureId('LIG') })
 export default function DevisPliage() {
   const pdfRef = useRef(null)
   const location = useLocation()
-  const { addDevis, updateDevis, getNextNumero, getDevisById } = useDevisStore()
+  const { devis, addDevis, updateDevis, getNextNumero, getDevisById } = useDevisStore()
   const { addLog } = useAuditStore()
   const { clients } = useClientsStore()
   const { ajouterNotification } = useNotificationsStore()
@@ -42,7 +44,7 @@ export default function DevisPliage() {
 
   const [devisData, setDevisData] = useState(() => ({
     numero: location.state?.devisId ? '' : getNextNumero(),
-    date: new Date().toISOString().split('T')[0],
+    date: '',
     clientId: null,
     type: 'PLIAGE',
     objet: '',
@@ -50,7 +52,8 @@ export default function DevisPliage() {
     lignes: [nouvelleLigne()],
     tauxRemise: 0,
     statut: 'BROUILLON',
-    tvaActive: true
+    tvaActive: true,
+    afficherSignature: true
   }))
 
   const [specifications, setSpecifications] = useState({
@@ -61,6 +64,14 @@ export default function DevisPliage() {
   })
 
   const [devisId, setDevisId] = useState(null)
+  const isEditing = Boolean(location.state?.devisId || devisId)
+  const { brouillonRestaure, effacerBrouillon } = useDevisDraft('pliage', devisData, setDevisData, isEditing)
+
+  const numeroEstDoublon = Boolean(
+    devisData.numero &&
+    devis &&
+    devis.some(d => d.numero?.trim()?.toLowerCase() === devisData.numero?.trim()?.toLowerCase() && d.id !== (devisId || location.state?.devisId))
+  );
 
 
   // Charger un devis existant si on vient de la liste avec location.state
@@ -223,7 +234,7 @@ export default function DevisPliage() {
     if (!ok) return
     setDevisData({
       numero: getNextNumero(),
-      date: new Date().toISOString().split('T')[0],
+      date: '',
       clientId: null,
       objet: '',
       notes: '',
@@ -239,6 +250,7 @@ export default function DevisPliage() {
       unitePrix: 'piece'
     })
     setDevisId(null)
+      effacerBrouillon()
   }
 
   const enregistrerDevis = async () => {
@@ -298,7 +310,8 @@ export default function DevisPliage() {
           message: `Devis ${nouveau.numero} enregistré avec succès - Montant: ${formatFCFA(totaux.ttc)}`,
         })
       }
-      navigate('/devis/liste')
+      effacerBrouillon()
+    navigate('/devis/liste')
     } catch (error) {
       console.error('Erreur lors de l\'enregistrement:', error)
       ajouterNotification({
@@ -428,7 +441,7 @@ export default function DevisPliage() {
           </button>
           <button
             onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
-            className={`px-4 py-2 rounded-lg hover:opacity-90 transition-colors font-medium ${devisData.tvaActive ? 'bg-vert text-white' : 'bg-argent text-navy'}`}
+            className={`px-4 py-2 rounded-lg hover:opacity-90 transition-colors font-medium ${devisData.tvaActive ? 'bg-vert text-white shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
           >
             🔄 TVA 18% : {devisData.tvaActive ? 'Activée' : 'Désactivée'}
           </button>
@@ -449,12 +462,69 @@ export default function DevisPliage() {
               </div>
             </div>
             <div className="text-right text-navy">
-              <div className="text-sm">Abidjan, le {formatDateLong(devisData.date)}</div>
+              <div className="flex items-center justify-end gap-2 text-sm">
+                <span>Abidjan, le</span>
+                <input
+                  type="date"
+                  value={devisData.date}
+                  onChange={(e) => setDevisData({ ...devisData, date: e.target.value })}
+                  className="border border-argent rounded px-2 py-1 text-sm text-navy bg-white focus:outline-none focus:ring-2 focus:ring-bleu print:hidden"
+                />
+                <span className="hidden print:inline">{devisData.date ? formatDateLong(devisData.date) : ''}</span>
+              </div>
             </div>
           </div>
 
-          <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-navy">DEVIS : {devisData.numero}</h1>
+          <div className="mb-6 p-4 bg-navyClair rounded-lg border border-argent">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>
+                <span className="text-xs font-bold text-bleu uppercase tracking-wider">Référence devis</span>
+                <h1 className="text-2xl font-bold text-navy">DEVIS : {devisData.numero}</h1>
+                <div className="mt-2 print:hidden">
+                  <label className="text-xs font-semibold text-navy mr-2">Catégorie :</label>
+                  <select
+                    value={devisData.type || 'PLIAGE'}
+                    onChange={(e) => setDevisData(prev => ({ ...prev, type: e.target.value }))}
+                    className="border border-argent rounded px-2 py-1 text-xs text-navy bg-white focus:outline-none focus:ring-2 focus:ring-bleu"
+                  >
+                    <option value="PLIAGE">Pliage</option>
+                    <option value="CALORIFUGE">Calorifuge</option>
+                    <option value="RESERVOIR">Réservoir</option>
+                    <option value="SOUDURE">Soudure</option>
+                    <option value="CHARPENTE">Charpente</option>
+                    <option value="TUYAUTERIE">Tuyauterie</option>
+                    <option value="CHAUDRONNERIE">Chaudronnerie</option>
+                  </select>
+                </div>
+              </div>
+              <div className="w-full md:w-72">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-navy">Modifier le numéro :</label>
+                  <button
+                    type="button"
+                    onClick={() => setDevisData(prev => ({ ...prev, numero: getNextNumero() }))}
+                    className="px-2.5 py-1 text-xs font-bold text-bleu bg-blue-50 hover:bg-bleu hover:text-white border border-blue-200 rounded-md shadow-xs transition-all flex items-center gap-1"
+                    title="Générer automatiquement le prochain numéro libre"
+                  >
+                    🔄 N° suivant
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={devisData.numero || ''}
+                  onChange={(e) => setDevisData(prev => ({ ...prev, numero: e.target.value }))}
+                  className={`w-full px-3 py-1.5 border rounded-lg font-bold text-navy text-sm focus:outline-none ${
+                    numeroEstDoublon ? 'border-red-500 bg-red-50 text-red-900' : 'border-argent bg-white focus:ring-2 focus:ring-rouge'
+                  }`}
+                  placeholder="Ex: N°991/SIKA/2026"
+                />
+                {numeroEstDoublon && (
+                  <p className="text-xs text-red-600 font-semibold mt-1">
+                    ⚠️ Ce numéro est déjà attribué à un autre devis.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4">
@@ -482,59 +552,6 @@ export default function DevisPliage() {
                 rows={3}
                 className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
               />
-            </div>
-          </div>
-        </div>
-
-        {/* PANEL SPÉCIFICATIONS PLIAGE */}
-        <div className="bg-navyClair border-l-4 border-rouge p-4 mb-6 rounded-lg">
-          <h3 className="text-lg font-bold text-navy mb-4">Spécifications Pliage</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label className="text-sm font-medium text-bleu block mb-1">Type de tôle</label>
-              <select
-                value={specifications.typeTole}
-                onChange={(e) => setSpecifications(prev => ({ ...prev, typeTole: e.target.value }))}
-                className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
-              >
-                {TYPES_TOLE.map(type => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-sm font-medium text-bleu block mb-1">Épaisseur (mm)</label>
-              <input
-                type="number"
-                value={specifications.epaisseur}
-                onChange={(e) => setSpecifications(prev => ({ ...prev, epaisseur: parseFloat(e.target.value) || 0 }))}
-                min="0"
-                step="0.1"
-                className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-bleu block mb-1">Nombre de plis</label>
-              <input
-                type="number"
-                value={specifications.nombrePlis}
-                onChange={(e) => setSpecifications(prev => ({ ...prev, nombrePlis: parseInt(e.target.value) || 0 }))}
-                min="0"
-                step="1"
-                className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-bleu block mb-1">Unité de prix</label>
-              <select
-                value={specifications.unitePrix}
-                onChange={(e) => setSpecifications(prev => ({ ...prev, unitePrix: e.target.value }))}
-                className="w-full px-4 py-2 border border-argent rounded-lg focus:outline-none focus:ring-2 focus:ring-rouge"
-              >
-                {UNITES_PRIX.map(unite => (
-                  <option key={unite.value} value={unite.value}>{unite.label}</option>
-                ))}
-              </select>
             </div>
           </div>
         </div>
@@ -687,6 +704,15 @@ export default function DevisPliage() {
                 <span className="font-bold text-navy text-lg">MONTANT TTC</span>
                 <span className="font-bold text-rouge text-xl">{formatFCFA(totaux.ttc)}</span>
               </div>
+              <div className="flex justify-end pt-3 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => setDevisData(prev => ({ ...prev, tvaActive: !prev.tvaActive }))}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg transition font-medium text-sm ${devisData.tvaActive ? 'bg-vert text-white hover:bg-opacity-90 shadow-xs font-bold' : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 shadow-xs font-semibold'}`}
+                >
+                  🔄 TVA : {devisData.tvaActive ? 'ON' : 'OFF'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -721,31 +747,6 @@ export default function DevisPliage() {
                 <div className="text-navy">{devisData.objet}</div>
               </>
             )}
-          </div>
-
-          {/* Spécifications */}
-          <div className="mb-6 bg-navyClair p-4 rounded-lg">
-            <div className="text-sm font-bold text-navy mb-2">SPÉCIFICATIONS PLIAGE</div>
-            <div className="grid grid-cols-4 gap-4 text-sm">
-              <div>
-                <span className="text-bleu font-medium">Type de tôle:</span>
-                <div className="text-navy font-bold">{specifications.typeTole}</div>
-              </div>
-              <div>
-                <span className="text-bleu font-medium">Épaisseur:</span>
-                <div className="text-navy font-bold">{specifications.epaisseur} mm</div>
-              </div>
-              <div>
-                <span className="text-bleu font-medium">Nombre de plis:</span>
-                <div className="text-navy font-bold">{specifications.nombrePlis}</div>
-              </div>
-              <div>
-                <span className="text-bleu font-medium">Unité de prix:</span>
-                <div className="text-navy font-bold">
-                  {UNITES_PRIX.find(u => u.value === specifications.unitePrix)?.label}
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Tableau PDF */}
