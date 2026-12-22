@@ -1,5 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
 // SIKA INDUSTRIE — TEMPLATE HTML UNIFIÉ POUR TOUS LES DEVIS
+// Aperçu écran / impression / PDF — pages A4 paginées.
+// Le pied de page vient du GABARIT UNIQUE (sikaDocument.js) et reste
+// collé en bas de CHAQUE feuille A4, avec numérotation « Page 1 / N ».
 // ═══════════════════════════════════════════════════════════════
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -7,6 +10,8 @@ import { useClientsStore } from '../store/useClientsStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useParametresStore } from '../store/useParametresStore';
 import { useUtilisateursStore } from '../store/useUtilisateursStore';
+// Gabarit unique des documents SIKA (en-tête / pied / marges / feuille A4) :
+import { LAYOUT, SIKA_PUBLIC, sikaGabaritCSS } from './sikaDocument';
 
 /**
  * Génère le HTML complet d'un devis prêt à imprimer sur A4
@@ -64,7 +69,7 @@ export function generateDevisHTML(data, baseUrl = '') {
 
     const clients = useClientsStore.getState().clients;
     const user = useAuthStore.getState().utilisateurConnecte;
-    
+
     // Rechercher le client pour récupérer ses informations enregistrées complètes
     const dbClient = clients.find(c => c.nom === client.nom || c.id === client.id || c.id === data.clientId);
     if (dbClient) {
@@ -95,7 +100,7 @@ export function generateDevisHTML(data, baseUrl = '') {
 
     // Récupérer les informations de contact à jour de l'utilisateur ayant établi le devis
     if (infos.etabliPar && infos.etabliPar !== 'SIKA INDUSTRIE' && infos.etabliPar !== 'Utilisateur') {
-      const existingUser = usersList.find(u => 
+      const existingUser = usersList.find(u =>
         (u.nom && u.nom.toLowerCase() === infos.etabliPar.toLowerCase()) ||
         (u.login && u.login.toLowerCase() === infos.etabliPar.toLowerCase()) ||
         (u.prenomNom && u.prenomNom.toLowerCase() === infos.etabliPar.toLowerCase())
@@ -158,8 +163,8 @@ export function generateDevisHTML(data, baseUrl = '') {
 
   // ── Lignes du tableau ──
   const isCalorifuge = type && type.toUpperCase() === 'CALORIFUGE';
-  const hasMlOrPt = isCalorifuge || lignes.some(l => 
-    (l.ml !== undefined && l.ml !== null && l.ml !== '' && parseFloat(l.ml) > 0) || 
+  const hasMlOrPt = isCalorifuge || lignes.some(l =>
+    (l.ml !== undefined && l.ml !== null && l.ml !== '' && parseFloat(l.ml) > 0) ||
     (l.pt !== undefined && l.pt !== null && l.pt !== '' && parseFloat(l.pt) > 0)
   );
 
@@ -174,7 +179,7 @@ export function generateDevisHTML(data, baseUrl = '') {
     if (ligne.pression) details.push(ligne.pression);
     if (ligne.longueur && ligne.longueur > 0) details.push(`L: ${ligne.longueur}m`);
     if (ligne.surface && ligne.surface > 0) details.push(`${ligne.surface}m²`);
-    
+
     // We no longer append ML and PT inline if they have their own columns
     if (!hasMlOrPt) {
       const mlPtParts = [];
@@ -232,6 +237,11 @@ export function generateDevisHTML(data, baseUrl = '') {
         <th style="padding:3.5px 6px;border:1px solid #1A3A8F;font-size:8pt;width:100px;text-align:right;">MONTANT</th>
       </tr>`;
 
+  // ── Sources des images du gabarit (fenêtre d'aperçu) ──
+  const HEADER_SRC = `${baseUrl}${SIKA_PUBLIC.entete}`;
+  const FOOTER_SRC = `${baseUrl}${SIKA_PUBLIC.pied}`;
+  const SIGNATURE_SRC = `${baseUrl}${SIKA_PUBLIC.signature}`;
+
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -258,119 +268,21 @@ export function generateDevisHTML(data, baseUrl = '') {
       width: 100%;
     }
 
-    /* ── Page A4 ── */
+    /* ── Page A4, marges 10 mm (géré par la feuille .sika-sheet) ── */
     @page {
       size: A4 portrait;
       margin: 0;
     }
 
-    /* ── Conteneur ── */
-    .page {
-      width: 100%;
-      max-width: 190mm;
-      margin: 0 auto;
-      background: #fff;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
+    /* ── GABARIT UNIQUE : feuille A4 + en-tête haut + pied bas + n° page ── */
+${sikaGabaritCSS()}
 
-    /* ── Conteneur du contenu (mis à l'échelle pour tenir sur 1 page) ── */
-    .print-scale {
-      width: 100%;
-      flex: 1 1 auto;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* ── Aperçu écran : feuille blanche sur fond gris ── */
-    @media screen {
-      html, body { background: #555; min-height: 100vh; padding: 20px 0; }
-      .page {
-        background: #fff;
-        box-shadow: 0 4px 25px rgba(0,0,0,0.3);
-        padding: 8mm 10mm 6mm 10mm;
-        margin: 0 auto;
-        min-height: 282mm;
-        max-width: 205mm;
-      }
-      .no-print-bar {
-        position: sticky;
-        top: 0;
-        z-index: 999;
-        background: #1A3A8F;
-        color: white;
-        padding: 8px 18px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 12px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-      }
-    }
-
-    /* ── Impression : en-tête fixe en haut et pied de page fixe en bas de chaque feuille A4 ── */
-    @media print {
-      @page {
-        size: A4 portrait;
-        margin: 0;
-      }
-      html, body {
-        background: #fff !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        width: 100% !important;
-        height: auto !important;
-        min-height: 0 !important;
-      }
-      .page {
-        display: block !important;
-        box-shadow: none !important;
-        /* Réserve la place de l'en-tête (haut) et du pied de page (bas) */
-        padding: 55mm 10mm 29mm 10mm !important;
-        margin: 0 !important;
-        width: 100% !important;
-        max-width: 100% !important;
-        height: auto !important;
-        min-height: 0 !important;
-        page-break-inside: avoid !important;
-        break-inside: avoid !important;
-        page-break-after: avoid !important;
-        break-after: avoid !important;
-      }
-      .print-scale {
-        display: block !important;
-        flex: none !important;
-        width: 100% !important;
-      }
-      .signature-wrap {
-        margin-top: 0 !important;
-      }
-      /* En-tête figé en haut de chaque page */
-      .header-img {
-        position: fixed !important;
-        top: 6mm !important;
-        left: 10mm !important;
-        width: 190mm !important;
-        max-width: 190mm !important;
-        height: auto !important;
-        margin: 0 !important;
-        display: block !important;
-        z-index: 100 !important;
-      }
-      /* Pied de page figé en bas de chaque page */
-      .footer-img {
-        position: fixed !important;
-        bottom: 6mm !important;
-        left: 10mm !important;
-        width: 190mm !important;
-        max-width: 190mm !important;
-        height: auto !important;
-        margin: 0 !important;
-        display: block !important;
-        z-index: 100 !important;
-      }
-      .no-print-bar { display: none !important; }
+    /* ── Source de mesure (hors écran, jamais imprimée) ── */
+    .sika-source {
+      position: absolute;
+      left: -10000px;
+      top: 0;
+      width: 190mm;
     }
 
     /* ── Tables ── */
@@ -387,7 +299,7 @@ export function generateDevisHTML(data, baseUrl = '') {
       letter-spacing: 0.5px;
     }
 
-    /* ── Sauts de page stricts évités ── */
+    /* ── Sauts de page stricts évités : une ligne de tableau n'est jamais coupée ── */
     tr { page-break-inside: avoid; break-inside: avoid; }
     thead { display: table-header-group; }
 
@@ -412,34 +324,45 @@ export function generateDevisHTML(data, baseUrl = '') {
       border-radius: 16px;
     }
 
-    /* ── Numéros de page ── */
-    .page-number::after { content: counter(page); }
-    .page-number-total::after { content: counter(pages); }
-
-    /* ── Pied de page (Écran & Impression) ── */
-    .page-footer {
-      width: 100%;
-      margin-top: auto;
+    /* ── Aperçu écran : feuilles blanches empilées sur fond gris ── */
+    @media screen {
+      html, body { background: #555; padding: 20px 0; }
+      .sika-sheets {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+      .sika-sheet {
+        background: #fff;
+        box-shadow: 0 4px 25px rgba(0,0,0,0.3);
+      }
     }
-    
-    .footer-img {
-      width: 100%;
-      display: block;
-      margin: 0 auto;
-    }
 
-    /* ── Image entête ── */
-    .header-img {
-      width: 100%;
-      display: block;
-      margin: 0 auto 5px auto;
+    /* ── Impression ── */
+    @media print {
+      html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+      .sika-sheets { display: block; padding: 0; margin: 0; gap: 0; }
+      .sika-sheet {
+        box-shadow: none !important;
+        break-after: page;
+        page-break-after: always;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .sika-sheet:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+      .no-print-bar { display: none !important; }
+      .sika-source { display: none !important; }
     }
   </style>
 </head>
 <body>
 
   <!-- ══ BARRE BOUTON (écran seulement) ══ -->
-  <div class="no-print-bar">
+  <div class="no-print-bar" style="position:sticky;top:0;z-index:999;background:#1A3A8F;color:white;padding:8px 18px;display:flex;align-items:center;gap:16px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,0.3);">
     <button onclick="imprimerDevis()" style="background:#1A3A8F;color:white;border:none;padding:8px 18px;font-size:10pt;font-weight:bold;border-radius:5px;cursor:pointer;">
       &#128424; Imprimer
     </button>
@@ -453,79 +376,15 @@ export function generateDevisHTML(data, baseUrl = '') {
     <span style="margin-left:auto;font-size:8.5pt;opacity:0.8;">DEVIS ${reference} &mdash; ${type || 'SIKA INDUSTRIE'}</span>
   </div>
 
-  <script>
-    function fitSinglePageA4() {
-      var page = document.querySelector('.page');
-      var scale = document.querySelector('.print-scale');
-      var header = document.querySelector('.header-img');
-      var footer = document.querySelector('.footer-img');
-      var sigImg = document.querySelector('#sika-signature-block img');
-      if (!page || !scale) return;
-      scale.style.zoom = '1';
-      if (sigImg) sigImg.style.height = '185px';
-      var headerH = header ? header.getBoundingClientRect().height : 0;
-      var footerH = footer ? footer.getBoundingClientRect().height : 0;
-      /* Hauteur utile A4 (297 mm) moins l'en-tête, le pied de page et les marges */
-      var maxA4Px = 1040;
-      var avail = Math.max(300, maxA4Px - headerH - footerH - 40);
-      var h = scale.scrollHeight;
-      if (h > avail && sigImg) {
-        sigImg.style.height = '115px';
-        h = scale.scrollHeight;
-      }
-      if (h > avail) {
-        var ratio = Math.max(0.4, (avail - 6) / h);
-        scale.style.zoom = ratio.toFixed(3);
-      }
-    }
-    window.addEventListener('beforeprint', fitSinglePageA4);
-    function imprimerDevis() {
-      fitSinglePageA4();
-      window.print();
-    }
-    function enregistrerPDF() {
-      var btn = document.getElementById('btn-save-pdf');
-      if (window.opener && typeof window.opener.__sikaExportDevisPDF === 'function') {
-        if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Génération PDF...'; }
-        fitSinglePageA4();
-        window.opener.__sikaExportDevisPDF(document, '${(reference || 'DEVIS').replace(/[^a-zA-Z0-9_-]/g, '_')}')
-          .finally(function() {
-            if (btn) { btn.disabled = false; btn.innerHTML = '&#128196; Enregistrer en PDF (Email)'; }
-          });
-      } else {
-        imprimerDevis();
-      }
-    }
-    function toggleSignaturePrint() {
-      var sig = document.getElementById('sika-signature-block');
-      var btn = document.getElementById('btn-toggle-sig');
-      if (!sig) return;
-      if (sig.style.display === 'none' || sig.style.display === '') {
-        sig.style.display = 'block';
-        if (btn) {
-          btn.innerHTML = '✍️ Signature : Activée';
-          btn.style.background = '#008080';
-        }
-      } else {
-        sig.style.display = 'none';
-        if (btn) {
-          btn.innerHTML = '✍️ Signature : Désactivée';
-          btn.style.background = '#6c757d';
-        }
-      }
-      fitSinglePageA4();
-    }
-  </script>
+  ${draftWatermark}
 
-${draftWatermark}
+  <!-- ══ FEUILLES A4 GÉNÉRÉES PAR PAGINATION ══ -->
+  <div class="sika-sheets" id="sika-sheets"></div>
 
-<div class="page">
-  <!-- ══ ENTÊTE IMAGE SIKA : fixé en haut à l'impression ══ -->
-  <img class="header-img" src="${baseUrl}/entete-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
+  <!-- ══ SOURCE (contenu mesuré puis réparti sur les feuilles A4) ══ -->
+  <div class="sika-source" id="sika-source" aria-hidden="true">
 
-  <div class="print-scale">
-  <div class="content-flow">
-    <!-- ══ BANDEAU DEVIS COMPACT ══ -->
+    <!-- Bandeau DEVIS -->
     <div style="background: #1A3A8F; color: white; margin-bottom: 6px; border-radius: 4px; border-left: 6px solid #E30613; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between;">
       <div style="font-size: 16pt; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
         DEVIS ${formattedRef}
@@ -537,7 +396,7 @@ ${draftWatermark}
       </div>
     </div>
 
-    <!-- ══ BLOCS CLIENT + INFOS COMPACTS ══ -->
+    <!-- Blocs client + infos -->
     <table width="100%" style="margin-bottom: 5px; border: 1px solid #cbd5e1; font-size: 8pt;">
       <tr>
         <td width="50%" style="vertical-align: top; border-right: 1px solid #cbd5e1; padding: 0;">
@@ -567,24 +426,24 @@ ${draftWatermark}
       </tr>
     </table>
 
-    <!-- ══ OBJET COMPACT ══ -->
+    <!-- Objet -->
     <div style="margin-bottom: 5px; border-left: 3.5px solid #1A3A8F; background: #f0f4ff; padding: 2.5px 8px;">
       <span style="font-size: 7.5pt; font-weight: bold; color: #1A3A8F; text-transform: uppercase; margin-right: 6px;">Objet :</span>
       <span style="font-size: 8pt; color: #222; font-weight: bold;">${objet || 'Prestations industrielles et métallurgiques'}</span>
     </div>
 
-    <!-- ══ SPÉCIFICATIONS TECHNIQUES ══ -->
+    <!-- Spécifications techniques -->
     ${specsHTML}
 
-    <!-- ══ TABLEAU DES PRESTATIONS ══ -->
-    <table width="100%" style="border: 1px solid #1A3A8F; margin-bottom: 0;">
+    <!-- Tableau des prestations -->
+    <table class="sika-table" id="sika-table" width="100%" style="border: 1px solid #1A3A8F; margin-bottom: 0;">
       <thead>
         ${tableHeaderHTML}
       </thead>
       <tbody>${lignesHTML}</tbody>
     </table>
 
-    <!-- ══ RÉCAPITULATIF FINANCIER COMPACT ══ -->
+    <!-- Récapitulatif financier -->
     <table width="100%" style="border: 1px solid #cbd5e1; border-top: none; margin-bottom: 5px; font-size: 8pt;">
       ${montantBrut > 0 && remise > 0 ? `
       <tr style="background: #ffffff;">
@@ -606,27 +465,205 @@ ${draftWatermark}
       </tr>
     </table>
 
-    <!-- ══ NOTES / OBSERVATIONS ══ -->
+    <!-- Notes / observations -->
     ${notes ? `
     <table width="100%" style="margin-bottom: 5px; border: 1px solid #cbd5e1; background: #fafafa; table-layout: fixed;">
       <tr><td style="padding: 2px 6px; font-size: 7pt; font-weight: bold; color: #1A3A8F; text-transform: uppercase; border-bottom: 1px solid #cbd5e1;">Notes / Observations</td></tr>
       <tr><td style="padding: 2.5px 6px; font-size: 7.5pt; color: #333; line-height: 1.3; white-space: pre-wrap; word-break: break-word;">${notes}</td></tr>
     </table>` : ''}
-  </div>
 
-  <!-- ══ BLOC BAS : SIGNATURE ══ -->
-  <div class="signature-wrap" style="margin-top: auto; padding-top: 4px;">
-    <!-- ══ SIGNATURE DIRECTION AGRANDIE ET BIEN VISIBLE ══ -->
-    <div id="sika-signature-block" style="text-align: right; padding-right: 35px; margin-bottom: 4px; display: ${montrerSignature ? 'block' : 'none'};">
-      <img src="${baseUrl}/signature.jpg" alt="Signature SIKA INDUSTRIE" style="height: 185px; max-height: 195px; width: auto; object-fit: contain; display: inline-block;" onerror="this.style.display='none'"/>
+    <!-- Signature : dessin recadré, ancré en bas à droite de la dernière feuille
+         (mise en forme et position définies dans le gabarit sikaDocument.js). -->
+    <div class="sika-signature-block" style="display: ${montrerSignature ? 'block' : 'none'};">
+      <img src="${SIGNATURE_SRC}" alt="Signature SIKA INDUSTRIE" onerror="this.parentNode.style.display='none'"/>
     </div>
-  </div>
+
   </div>
 
-  <!-- ══ PIED DE PAGE SIKA : fixé en bas à l'impression ══ -->
-  <img class="footer-img" src="${baseUrl}/pied-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
+  <script>
+    (function () {
+      var PX_PER_MM = 96 / 25.4;
+      var CONTENT_TOP = ${LAYOUT.contentTop};
+      var CONTENT_BOTTOM = ${LAYOUT.contentBottom};
+      var AVAIL = (CONTENT_BOTTOM - CONTENT_TOP) * PX_PER_MM;
+      var TOLERANCE = 2; /* px : petite marge pour éviter de rogner une bordure */
+      var HEADER_SRC = ${JSON.stringify(HEADER_SRC)};
+      var FOOTER_SRC = ${JSON.stringify(FOOTER_SRC)};
 
-</div>
+      function outerH(el) {
+        if (!el) return 0;
+        var cs = getComputedStyle(el);
+        var mt = parseFloat(cs.marginTop) || 0;
+        var mb = parseFloat(cs.marginBottom) || 0;
+        return el.getBoundingClientRect().height + Math.max(0, mt) + Math.max(0, mb);
+      }
+
+      function buildSheets() {
+        var source = document.getElementById('sika-source');
+        var host = document.getElementById('sika-sheets');
+        if (!source || !host) return;
+        host.innerHTML = '';
+
+        var table = document.getElementById('sika-table');
+        if (!table) return;
+
+        // Bloc signature : placé hors flux, ancré en bas de la dernière feuille
+        var signatureEl = source.querySelector('.sika-signature-block');
+
+        var preEls = [];
+        var tailEls = [];
+        var seenTable = false;
+        Array.prototype.forEach.call(source.children, function (ch) {
+          if (ch === table) { seenTable = true; return; }
+          if (signatureEl && ch === signatureEl) return;
+          (seenTable ? tailEls : preEls).push(ch);
+        });
+
+        var thead = table.tHead ? table.tHead : null;
+        var theadH = thead ? thead.getBoundingClientRect().height : 0;
+        var rows = table.tBodies[0] ? Array.prototype.slice.call(table.tBodies[0].rows) : [];
+        var rowHs = rows.map(function (r) { return r.getBoundingClientRect().height; });
+
+        var sheets = [];
+        var cur = null;
+
+        function newSheet() {
+          var sheet = document.createElement('div');
+          sheet.className = 'sika-sheet';
+          var header = document.createElement('img');
+          header.className = 'sika-header-img';
+          header.src = HEADER_SRC;
+          header.alt = 'SIKA INDUSTRIE';
+          var content = document.createElement('div');
+          content.className = 'sika-content';
+          var footer = document.createElement('div');
+          footer.className = 'sika-footer';
+          var fimg = document.createElement('img');
+          fimg.className = 'sika-footer-img';
+          fimg.src = FOOTER_SRC;
+          fimg.alt = 'SIKA INDUSTRIE';
+          var num = document.createElement('div');
+          num.className = 'sika-page-num';
+          footer.appendChild(fimg);
+          footer.appendChild(num);
+          sheet.appendChild(header);
+          sheet.appendChild(content);
+          sheet.appendChild(footer);
+          host.appendChild(sheet);
+          cur = { el: sheet, content: content, num: num, used: 0, tbody: null };
+          sheets.push(cur);
+          return cur;
+        }
+
+        function fits(extra) { return cur.used + extra <= AVAIL + TOLERANCE; }
+
+        newSheet();
+
+        // 1) Blocs avant le tableau (bandeau, client/infos, objet, specs)
+        preEls.forEach(function (el) {
+          var h = outerH(el);
+          if (cur.used > 0 && !fits(h)) newSheet();
+          cur.content.appendChild(el.cloneNode(true));
+          cur.used += h;
+        });
+
+        // 2) Tableau : chaque ligne est atomique, l'en-tête est répété sur chaque feuille
+        rows.forEach(function (tr, i) {
+          var rowH = rowHs[i];
+          if (cur.tbody) {
+            if (!fits(rowH)) newSheet();
+          } else if (cur.used > 0 && !fits(rowH + theadH)) {
+            newSheet();
+          }
+          if (!cur.tbody) {
+            var t = table.cloneNode(false);
+            if (thead) t.appendChild(thead.cloneNode(true));
+            var tb = document.createElement('tbody');
+            t.appendChild(tb);
+            cur.content.appendChild(t);
+            cur.tbody = tb;
+            cur.used += theadH;
+          }
+          cur.tbody.appendChild(tr.cloneNode(true));
+          cur.used += rowH;
+        });
+
+        // 3) Bloc bas (totaux + notes + signature) : restent groupés ensemble
+        var tailTotal = tailEls.reduce(function (a, b) { return a + outerH(b); }, 0);
+        if (cur.used > 0 && !fits(tailTotal)) newSheet();
+        tailEls.forEach(function (el) {
+          cur.content.appendChild(el.cloneNode(true));
+          cur.used += outerH(el);
+        });
+
+        // 4) Numérotation « Page i / N »
+        var total = sheets.length;
+        sheets.forEach(function (s, i) {
+          s.num.textContent = 'Page ' + (i + 1) + ' / ' + total;
+        });
+
+        // 5) Signature : ancrée en bas à droite de la DERNIÈRE feuille
+        if (signatureEl) {
+          var sigClone = signatureEl.cloneNode(true);
+          sigClone.removeAttribute('id');
+          sheets[sheets.length - 1].el.appendChild(sigClone);
+        }
+
+        // Les clones ne doivent pas dupliquer les id
+        Array.prototype.forEach.call(host.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+      }
+
+      function toggleSignaturePrint() {
+        var first = document.querySelector('.sika-signature-block');
+        if (!first) return;
+        var willShow = (first.style.display === 'none');
+        Array.prototype.forEach.call(document.querySelectorAll('.sika-signature-block'), function (b) {
+          b.style.display = willShow ? '' : 'none';
+        });
+        var btn = document.getElementById('btn-toggle-sig');
+        if (btn) {
+          btn.innerHTML = willShow ? '✍️ Signature : Activée' : '✍️ Signature : Désactivée';
+          btn.style.background = willShow ? '#008080' : '#6c757d';
+        }
+        buildSheets();
+      }
+
+      function imprimerDevis() {
+        buildSheets();
+        window.print();
+      }
+
+      function enregistrerPDF() {
+        var btn = document.getElementById('btn-save-pdf');
+        if (window.opener && typeof window.opener.__sikaExportDevisPDF === 'function') {
+          if (btn) { btn.disabled = true; btn.innerHTML = '⏳ Génération PDF...'; }
+          buildSheets();
+          window.opener.__sikaExportDevisPDF(document, ${JSON.stringify((reference || 'DEVIS').replace(/[^a-zA-Z0-9_-]/g, '_'))})
+            .finally(function () {
+              if (btn) { btn.disabled = false; btn.innerHTML = '&#128196; Enregistrer en PDF (Email)'; }
+            });
+        } else {
+          imprimerDevis();
+        }
+      }
+
+      // Exposition globale (boutons inline + export PDF)
+      window.imprimerDevis = imprimerDevis;
+      window.enregistrerPDF = enregistrerPDF;
+      window.toggleSignaturePrint = toggleSignaturePrint;
+      window.sikaPaginate = buildSheets;
+
+      function ready() { buildSheets(); }
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        ready();
+      } else {
+        document.addEventListener('DOMContentLoaded', ready);
+      }
+      window.addEventListener('load', ready);
+      if (document.fonts && document.fonts.ready) { document.fonts.ready.then(ready); }
+      window.addEventListener('beforeprint', ready);
+    })();
+  </script>
 
 </body>
 </html>`;
@@ -638,7 +675,7 @@ ${draftWatermark}
  */
 export function prepareDevisData(devisData, clients, utilisateur = {}) {
   const client = clients.find(c => c.id === devisData.clientId) || {};
-  
+
   // Normaliser les lignes selon le type de devis avec tous les détails
   let lignes = [];
   if (devisData.lignes && Array.isArray(devisData.lignes)) {
@@ -677,13 +714,13 @@ export function prepareDevisData(devisData, clients, utilisateur = {}) {
   }
 
   // Calculer les totaux
-  const montantBrut = parseFloat(devisData.montantBrut) || 
+  const montantBrut = parseFloat(devisData.montantBrut) ||
     lignes.reduce((sum, l) => sum + (l.montant || 0), 0);
   const tauxRemise = parseFloat(devisData.tauxRemise) || 0;
   const remise = parseFloat(devisData.remise) || (montantBrut * (tauxRemise / 100));
   const montantHT = parseFloat(devisData.montantHT) || (montantBrut - remise);
   const tvaActive = devisData.tvaActive !== false;
-  
+
   // Récupération dynamique du taux TVA
   let currentTvaRate = 0.18;
   try {
@@ -694,7 +731,7 @@ export function prepareDevisData(devisData, clients, utilisateur = {}) {
   } catch (e) {
     console.error(e);
   }
-  
+
   const savedTva = devisData.montantTVA !== undefined ? devisData.montantTVA : devisData.tva;
   const tva = (savedTva !== undefined && savedTva !== null && savedTva !== '' && !isNaN(savedTva))
     ? parseFloat(savedTva)
@@ -743,47 +780,42 @@ export function prepareDevisData(devisData, clients, utilisateur = {}) {
 }
 
 /**
- * Ouvre et imprime un devis HTML via blob URL — fiable dans tous les navigateurs
- * Pas de problème de popup, pas de chemin relatif cassé
+ * Ouvre et imprime un devis HTML via une nouvelle fenêtre — fiable dans tous les navigateurs.
+ * L'aperçu écran, l'impression et l'export PDF utilisent les mêmes feuilles A4 paginées.
  */
 export function printDevisHTML(data) {
   const baseUrl = window.location.origin;
   const html = generateDevisHTML(data, baseUrl);
 
-  // Exposer l'export PDF direct sur window pour la fenêtre d'aperçu
+  // Exposer l'export PDF direct (multi-pages) sur window pour la fenêtre d'aperçu
   window.__sikaExportDevisPDF = async (targetDoc, filePrefix = 'DEVIS') => {
     try {
-      const pageEl = targetDoc.querySelector('.page');
-      if (!pageEl) return;
-      const canvas = await html2canvas(pageEl, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        logging: false,
-      });
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const view = targetDoc.defaultView;
+      if (view && typeof view.sikaPaginate === 'function') view.sikaPaginate();
+
+      const sheets = targetDoc.querySelectorAll('.sika-sheet');
+      if (!sheets.length) return;
+
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const pageW = 210;
-      const pageH = 297;
-      const margin = 6;
-      const maxW = pageW - margin * 2;
-      const maxH = pageH - margin * 2;
-      let renderW = maxW;
-      let renderH = (canvas.height * renderW) / canvas.width;
-      if (renderH > maxH) {
-        renderH = maxH;
-        renderW = (canvas.width * renderH) / canvas.height;
+      for (let i = 0; i < sheets.length; i++) {
+        const canvas = await html2canvas(sheets[i], {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          logging: false,
+        });
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        if (i > 0) pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
       }
-      const x = (pageW - renderW) / 2;
-      pdf.addImage(imgData, 'JPEG', x, margin, renderW, renderH);
       pdf.save(`DEVIS_${filePrefix}.pdf`);
     } catch (err) {
       console.error('Erreur export PDF:', err);
       targetDoc.defaultView?.print();
     }
   };
-  
-  // Ouvrir dans une nouvelle fenêtre vide (sans URL blob) pour éviter d'afficher le lien blob:https://...
+
+  // Ouvrir dans une nouvelle fenêtre vide pour éviter d'afficher un lien blob:
   const win = window.open('', '_blank');
   if (win) {
     win.document.open();
@@ -795,12 +827,12 @@ export function printDevisHTML(data) {
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;border:none;visibility:hidden;z-index:-9999;';
     document.body.appendChild(iframe);
-    
+
     const doc = iframe.contentWindow.document;
     doc.open();
     doc.write(html);
     doc.close();
-    
+
     setTimeout(() => {
       try {
         iframe.contentWindow.focus();

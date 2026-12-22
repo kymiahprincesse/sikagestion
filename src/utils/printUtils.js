@@ -3,10 +3,8 @@
 // ═══════════════════════════════════════════════════════════════
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import enteteImg from '../assets/ENTETE SIKApng1.png';
-import piedImg from '../assets/ENTETE SIKA pied 1.png';
-import signatureImg from '../assets/signature.jpg';
-import { logger } from './logger.js';
+// Gabarit unique des documents SIKA (en-tête / pied / marges) :
+import { loadSikaImages, drawSikaHeader, drawSikaFooter } from './sikaDocument.js';
 
 // ─── DIMENSIONS PAGE A4 ─────────────────────────────────────
 const PAGE_W = 210;   // mm
@@ -14,30 +12,6 @@ const PAGE_H = 297;   // mm
 const MARGE_G = 10;   // mm gauche
 const MARGE_D = 10;   // mm droite
 const CONTENT_W = PAGE_W - MARGE_G - MARGE_D;
-
-/**
- * Charge une image en base64 depuis son chemin
- */
-async function loadImageAsBase64(imgSrc) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      resolve({
-        data: canvas.toDataURL('image/png'),
-        w: img.naturalWidth,
-        h: img.naturalHeight,
-      });
-    };
-    img.onerror = () => reject(new Error(`Impossible de charger l'image`));
-    img.src = imgSrc;
-  });
-}
 
 /**
  * Crée un nouveau document jsPDF A4 portrait avec :
@@ -50,95 +24,16 @@ export async function createSikaPDF(titre = '', options = {}) {
   const { showSignature = false } = typeof options === 'boolean' ? { showSignature: options } : options;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-  // Charge les images
-  let entete, pied, signature;
-  try {
-    [entete, pied, signature] = await Promise.all([
-      loadImageAsBase64(enteteImg),
-      loadImageAsBase64(piedImg),
-      showSignature ? loadImageAsBase64(signatureImg).catch(() => null) : Promise.resolve(null),
-    ]);
-  } catch (error) {
-    logger.error('Erreur chargement images SIKA:', error);
-    // Fallback: bandeau de couleur
-    entete = null;
-    pied = null;
-    signature = null;
-  }
+  // Charge les images via le gabarit unique
+  const { entete, pied, signature } = await loadSikaImages({ withSignature: showSignature });
 
   const totalPages = () => doc.internal.getNumberOfPages();
 
-  // Fonction appliquée à CHAQUE page
+  // Fonction appliquée à CHAQUE page (gabarit unique : en-tête haut + pied bas + n° page)
   function applyHeaderFooter(pageNum) {
     doc.setPage(pageNum);
-
-    // ── EN-TÊTE ──────────────────────────────────────────────
-    if (entete) {
-      const enteteRatio = entete.w / entete.h;
-      const enteteW = CONTENT_W;
-      const enteteH = enteteW / enteteRatio;
-      doc.addImage(entete.data, 'PNG', MARGE_G, 4, enteteW, enteteH);
-
-      // Ligne de séparation bleue sous l'en-tête
-      doc.setDrawColor(27, 42, 74);
-      doc.setLineWidth(0.6);
-      doc.line(MARGE_G, 4 + enteteH + 1, PAGE_W - MARGE_D, 4 + enteteH + 1);
-    } else {
-      // Fallback: bandeau navy
-      doc.setFillColor(27, 42, 74);
-      doc.rect(0, 0, PAGE_W, 24, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(15);
-      doc.setFont('helvetica', 'bold');
-      doc.text('SIKA INDUSTRIE', PAGE_W / 2, 14, { align: 'center' });
-    }
-
-    // Titre du document (centré, sous l'en-tête)
-    if (titre && pageNum === 1) {
-      const enteteRenderedH = entete ? (CONTENT_W / (entete.w / entete.h)) : 24;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.setTextColor(27, 42, 74); // navy #1B2A4A
-      doc.text(titre.toUpperCase(), PAGE_W / 2, 4 + enteteRenderedH + 6.5, { align: 'center' });
-    }
-
-    // ── PIED DE PAGE ─────────────────────────────────────────
-    if (pied) {
-      const piedRatio = pied.w / pied.h;
-      const piedW = CONTENT_W;
-      const piedH = piedW / piedRatio;
-      const piedY = PAGE_H - piedH - 4;
-
-      if (showSignature && signature) {
-        const sigW = 85;
-        const sigH = sigW / (signature.w / signature.h);
-        const sigX = PAGE_W - MARGE_D - sigW;
-        const sigY = piedY - sigH - 2;
-        doc.addImage(signature.data, 'JPEG', sigX, sigY, sigW, sigH);
-      }
-
-      doc.addImage(pied.data, 'PNG', MARGE_G, piedY, piedW, piedH);
-    } else {
-      // Fallback: ligne + texte
-      const piedY = PAGE_H - 14;
-      doc.setDrawColor(230, 0, 0);
-      doc.setLineWidth(0.5);
-      doc.line(MARGE_G, piedY, PAGE_W - MARGE_D, piedY);
-      doc.setFontSize(8);
-      doc.setTextColor(100, 100, 100);
-      doc.text('SIKA INDUSTRIE — Confidentiel', MARGE_G, piedY + 5);
-    }
-
-    // Numéro de page
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 100, 100);
-    doc.text(
-      `Page ${pageNum} / ${totalPages()}`,
-      PAGE_W - MARGE_D,
-      PAGE_H - 2.5,
-      { align: 'right' }
-    );
+    drawSikaHeader(doc, entete, titre, pageNum);
+    drawSikaFooter(doc, pied, { pageNum, totalPages: totalPages(), signature, showSignature });
   }
 
   // startY = là où commence le contenu (sous l'en-tête + titre)

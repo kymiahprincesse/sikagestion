@@ -8,8 +8,8 @@ import SikaFooter from '../../components/SikaFooter'
 import ConditionsPaiementSelector from '../../components/ConditionsPaiementSelector'
 import { Search, Plus, Edit2, Trash2, Eye, Phone, Mail, MapPin, Building2, Printer } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
-import enteteImg from '../../assets/ENTETE SIKApng1.png'
-import piedImg from '../../assets/ENTETE SIKA pied 1.png'
+// Visuels en-tête/pied : source unique du gabarit des documents SIKA
+import { SIKA_PUBLIC } from '../../utils/sikaDocument'
 
 // Fonction d'échappement HTML pour prévenir les injections XSS
 const escapeHtml = (text) => {
@@ -247,9 +247,9 @@ export default function Fournisseurs() {
   const handlePrintFiche = (fournisseur) => {
     const typeInfo = typesFournisseur.find(t => t.value === fournisseur.type)
     const origin = window.location.origin
-    const toAbs = (url) => url.startsWith('http') ? url : `${origin}${url}`
-    const entete = toAbs(enteteImg)
-    const pied = toAbs(piedImg)
+    // Visuels en-tête/pied tirés du gabarit unique (sikaDocument.js)
+    const entete = `${origin}${SIKA_PUBLIC.entete}`
+    const pied = `${origin}${SIKA_PUBLIC.pied}`
     const win = window.open('', '_blank', 'width=850,height=1100')
     win.document.write(`
 <!DOCTYPE html>
@@ -259,6 +259,7 @@ export default function Fournisseurs() {
   <title>Fiche Fournisseur – ${fournisseur.nom}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --color-primary:#1B2A4A; --color-accent:#E60000; --color-success:#1A7A4A; --color-border:#C8C8D0; --color-surface-muted:#E8ECF4; }
     body { font-family: Arial, sans-serif; color: var(--color-primary); background: #fff; }
     /* ── EN-TÊTE FIXE SUR CHAQUE PAGE ── */
     .entete { position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
@@ -347,9 +348,9 @@ export default function Fournisseurs() {
 
   const handlePrintListe = () => {
     const origin = window.location.origin
-    const toAbs = (url) => url.startsWith('http') ? url : `${origin}${url}`
-    const entete = toAbs(enteteImg)
-    const pied = toAbs(piedImg)
+    // Visuels en-tête/pied tirés du gabarit unique (sikaDocument.js)
+    const entete = `${origin}${SIKA_PUBLIC.entete}`
+    const pied = `${origin}${SIKA_PUBLIC.pied}`
     const rows = fournisseursFiltres.map((f, i) => {
       const ti = typesFournisseur.find(t => t.value === f.type)
       return `<tr style="background:${i % 2 === 0 ? '#fff' : 'var(--color-surface-muted)'}">
@@ -378,6 +379,7 @@ export default function Fournisseurs() {
   <title>Liste Fournisseurs – SIKA INDUSTRIE</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root { --color-primary:#1B2A4A; --color-accent:#E60000; --color-success:#1A7A4A; --color-border:#C8C8D0; --color-surface-muted:#E8ECF4; }
     body { font-family: Arial, sans-serif; color: var(--color-primary); background: #fff; font-size: 12px; }
     /* ── EN-TÊTE FIXE SUR CHAQUE PAGE ── */
     .entete { position: fixed; top: 0; left: 0; right: 0; z-index: 100; }
