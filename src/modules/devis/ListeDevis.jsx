@@ -40,7 +40,7 @@ export default function ListeDevis() {
   const [filtreDateFin, setFiltreDateFin] = useState('')
   const [filtreClient, setFiltreClient] = useState('')
   const [showSignaturePad, setShowSignaturePad] = useState(false)
-  const [sorting, setSorting] = useState([])
+  const [sorting, setSorting] = useState([{ id: 'date', desc: true }])
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
   const [devisSelectionne, setDevisSelectionne] = useState(null)
   const [showModalVoir, setShowModalVoir] = useState(false)
