@@ -8,6 +8,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useNotificationsStore } from '../../store/useNotificationsStore';
 import { Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ComposedChart, Line } from 'recharts';
 import * as XLSX from 'xlsx';
+import autoTable from 'jspdf-autotable';
 import { createSikaPDF, addSikaHeaderFooterToAllPages, getSikaContentMargins } from '../../utils/pdfTemplate';
 import { formatFCFA, formatNumberPoints } from '../../utils/format';
 import ActionButtons from '../../components/ActionButtons';
@@ -1009,8 +1010,8 @@ function OngletTaches({ taches, onNouvelleTache, onModifierTache, onSupprimerTac
                   <td className="px-2.5 py-2.5 text-right font-bold text-navy whitespace-nowrap">{formatNumberPoints(tache.coutTotal || 0)}</td>
                   <td className="px-2.5 py-2.5 text-center">{getStatutBadge(tache.statut)}</td>
                   <td className={`px-2.5 py-2.5 text-center whitespace-nowrap sticky right-0 z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.12)] ${index % 2 === 0 ? 'bg-surface' : 'bg-background'}`}>
-                    <button onClick={() => onModifierTache(tache)} className="text-bleu hover:text-rouge mr-2">📝</button>
-                    <button onClick={() => { if (window.confirm("Êtes-vous sûr de vouloir supprimer cette tâche ?")) onSupprimerTache(tache.id); }} className="text-rouge hover:text-rouge/80">🗑</button>
+                    <button type="button" onClick={() => onModifierTache(tache)} className="text-bleu hover:text-rouge mr-2">📝</button>
+                    <button type="button" onClick={() => onSupprimerTache(tache.id)} className="text-rouge hover:text-rouge/80">🗑</button>
                   </td>
                 </tr>
               ))

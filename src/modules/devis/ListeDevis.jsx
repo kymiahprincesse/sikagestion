@@ -116,6 +116,16 @@ export default function ListeDevis() {
     })
   }, [devis, clients])
 
+  // Devis invalides : sans nom de client OU dont le montant TTC est nul
+  const devisInvalides = useMemo(() => {
+    return devisAvecClients.filter(d => {
+      const nomDirect = String(d.client_nom || '').trim()
+      const sansClient = (!d.clientNom || d.clientNom === 'Client inconnu') && !nomDirect
+      const montantZero = !(Number(d.ttc) > 0)
+      return sansClient || montantZero
+    })
+  }, [devisAvecClients])
+
   const devisFiltres = useMemo(() => {
     return devisAvecClients.filter(d => {
       if (!isDevisVisibleDansListe(d)) {
@@ -293,6 +303,82 @@ export default function ListeDevis() {
       })
     }
   }, [confirmDelete, deleteDevis, addLog, ajouterNotification, utilisateurConnecte])
+
+  // Purge en masse des devis invalides (sans nom client OU montant 0)
+  const handlePurgeDevisInvalides = useCallback(async () => {
+    const cibles = devisInvalides
+
+    if (cibles.length === 0) {
+      ajouterNotification({
+        type: 'INFO',
+        icone: '✅',
+        titre: 'AUCUN DEVIS INVALIDE',
+        message: 'Tous les devis ont un nom de client et un montant non nul.'
+      })
+      return
+    }
+
+    // Garde-fou : sauvegarde JSON téléchargée avant toute suppression
+    try {
+      const payload = {
+        date: new Date().toISOString(),
+        total: cibles.length,
+        devis: cibles.map(d => ({ ...d }))
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `sauvegarde-devis-invalides-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      console.error('Sauvegarde JSON échouée:', e)
+    }
+
+    if (!window.confirm(
+      `PURGE : ${cibles.length} devis sans nom de client ou à montant 0 vont être SUPPRIMÉS définitivement.\n\n` +
+      `Une sauvegarde JSON a été téléchargée. Continuer ?`
+    )) return
+
+    const ok = await confirm({
+      title: 'PURGE DES DEVIS INVALIDES',
+      message: `${cibles.length} devis seront supprimés définitivement. Cette action est irréversible.`,
+      type: 'danger',
+      confirmText: 'Purger maintenant',
+      cancelText: 'Annuler'
+    })
+    if (!ok) return
+
+    let supprimes = 0
+    let erreurs = 0
+    for (const d of cibles) {
+      try {
+        const res = await deleteDevis(d.id)
+        if (res === false) { erreurs++; continue }
+        supprimes++
+      } catch {
+        erreurs++
+      }
+    }
+
+    addLog({
+      module: 'LISTE_DEVIS',
+      action: 'PURGE_AUTO',
+      utilisateur: utilisateurConnecte?.nom || 'Utilisateur',
+      avant: { total: cibles.length, devis: cibles.map(d => ({ id: d.id, numero: d.numero, clientNom: d.clientNom, ttc: d.ttc })) },
+      apres: { supprimes, erreurs, conserves: devis.length - supprimes }
+    })
+
+    ajouterNotification({
+      type: erreurs > 0 ? 'URGENT' : 'INFO',
+      icone: '🧹',
+      titre: 'PURGE TERMINÉE',
+      message: `${supprimes} devis supprimé(s)${erreurs > 0 ? `, ${erreurs} erreur(s)` : ''}. ${devis.length - supprimes} conservé(s).`
+    })
+  }, [devisInvalides, deleteDevis, addLog, ajouterNotification, confirm, utilisateurConnecte, devis.length])
 
   const handleExportPDF = useCallback(async (devis) => {
     const client = clients.find(c => c.id === devis.clientId)
@@ -741,6 +827,14 @@ export default function ListeDevis() {
             title="Détecter et gérer les devis en doublon"
           >
             🔍 Doublons
+          </button>
+          <button
+            type="button"
+            onClick={handlePurgeDevisInvalides}
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-rouge text-white rounded-[var(--radius-ui)] hover:bg-opacity-90 transition text-sm font-semibold"
+            title="Supprimer définitivement les devis sans nom de client ou à montant 0"
+          >
+            🧹 Purger invalides ({devisInvalides.length})
           </button>
           <button
             type="button"

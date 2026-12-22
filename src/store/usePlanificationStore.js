@@ -26,25 +26,10 @@ function tacheToRow(t) {
   return {
     projet_id: t.projetId || null,
     nom: t.nom,
-    description: t.description || null,
     statut: t.statut || 'A_FAIRE',
     date_debut: t.dateDebut || null,
-    date_fin_prevue: t.dateFinPrevue || null,
-    date_fin_reelle: t.dateFinReelle || null,
-    responsable: t.responsable || null,
-    budget_prevu: t.budgetPrevu || 0,
-    budget_reel: t.budgetReel || 0,
-    nb_techniciens: t.nbTechniciens || 1,
-    km_site: t.kmSite || 0,
-    nb_deplacements: t.nbDeplacements || 0,
-    budget_materiel: t.budgetMateriel || 0,
-    budget_sous_traitance: t.budgetSousTraitance || 0,
-    budget_carburant: t.budgetCarburant || 0,
-    budget_nourriture: t.budgetNourriture || 0,
-    budget_logistique: t.budgetLogistique || 0,
-    cout_total: t.coutTotal || 0,
-    priorite: t.priorite || null,
-    notes: t.notes || null,
+    date_fin: t.dateFinPrevue || t.dateFin || null,
+    assigne_a: t.assigneA || null,
   };
 }
 
