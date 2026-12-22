@@ -261,7 +261,7 @@ export function generateDevisHTML(data, baseUrl = '') {
     /* ── Page A4 ── */
     @page {
       size: A4 portrait;
-      margin: 6mm 10mm 6mm 10mm;
+      margin: 0;
     }
 
     /* ── Conteneur ── */
@@ -273,6 +273,14 @@ export function generateDevisHTML(data, baseUrl = '') {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+    }
+
+    /* ── Conteneur du contenu (mis à l'échelle pour tenir sur 1 page) ── */
+    .print-scale {
+      width: 100%;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
     }
 
     /* ── Aperçu écran : feuille blanche sur fond gris ── */
@@ -301,11 +309,11 @@ export function generateDevisHTML(data, baseUrl = '') {
       }
     }
 
-    /* ── Impression : 100% calibré pour tenir sur 1 seule feuille A4 sans page blanche ── */
+    /* ── Impression : en-tête fixe en haut et pied de page fixe en bas de chaque feuille A4 ── */
     @media print {
       @page {
         size: A4 portrait;
-        margin: 6mm 10mm 6mm 10mm;
+        margin: 0;
       }
       html, body {
         background: #fff !important;
@@ -316,8 +324,10 @@ export function generateDevisHTML(data, baseUrl = '') {
         min-height: 0 !important;
       }
       .page {
+        display: block !important;
         box-shadow: none !important;
-        padding: 0 !important;
+        /* Réserve la place de l'en-tête (haut) et du pied de page (bas) */
+        padding: 55mm 10mm 29mm 10mm !important;
         margin: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -327,6 +337,38 @@ export function generateDevisHTML(data, baseUrl = '') {
         break-inside: avoid !important;
         page-break-after: avoid !important;
         break-after: avoid !important;
+      }
+      .print-scale {
+        display: block !important;
+        flex: none !important;
+        width: 100% !important;
+      }
+      .signature-wrap {
+        margin-top: 0 !important;
+      }
+      /* En-tête figé en haut de chaque page */
+      .header-img {
+        position: fixed !important;
+        top: 6mm !important;
+        left: 10mm !important;
+        width: 190mm !important;
+        max-width: 190mm !important;
+        height: auto !important;
+        margin: 0 !important;
+        display: block !important;
+        z-index: 100 !important;
+      }
+      /* Pied de page figé en bas de chaque page */
+      .footer-img {
+        position: fixed !important;
+        bottom: 6mm !important;
+        left: 10mm !important;
+        width: 190mm !important;
+        max-width: 190mm !important;
+        height: auto !important;
+        margin: 0 !important;
+        display: block !important;
+        z-index: 100 !important;
       }
       .no-print-bar { display: none !important; }
     }
@@ -414,19 +456,26 @@ export function generateDevisHTML(data, baseUrl = '') {
   <script>
     function fitSinglePageA4() {
       var page = document.querySelector('.page');
+      var scale = document.querySelector('.print-scale');
+      var header = document.querySelector('.header-img');
+      var footer = document.querySelector('.footer-img');
       var sigImg = document.querySelector('#sika-signature-block img');
-      if (!page) return;
-      page.style.zoom = '1';
+      if (!page || !scale) return;
+      scale.style.zoom = '1';
       if (sigImg) sigImg.style.height = '185px';
+      var headerH = header ? header.getBoundingClientRect().height : 0;
+      var footerH = footer ? footer.getBoundingClientRect().height : 0;
+      /* Hauteur utile A4 (297 mm) moins l'en-tête, le pied de page et les marges */
       var maxA4Px = 1040;
-      var h = page.scrollHeight;
-      if (h > maxA4Px && h <= 1450) {
-        if (sigImg) sigImg.style.height = '115px';
-        h = page.scrollHeight;
-        if (h > maxA4Px) {
-          var ratio = Math.max(0.72, (maxA4Px - 8) / h);
-          page.style.zoom = ratio.toFixed(3);
-        }
+      var avail = Math.max(300, maxA4Px - headerH - footerH - 40);
+      var h = scale.scrollHeight;
+      if (h > avail && sigImg) {
+        sigImg.style.height = '115px';
+        h = scale.scrollHeight;
+      }
+      if (h > avail) {
+        var ratio = Math.max(0.4, (avail - 6) / h);
+        scale.style.zoom = ratio.toFixed(3);
       }
     }
     window.addEventListener('beforeprint', fitSinglePageA4);
@@ -471,10 +520,11 @@ export function generateDevisHTML(data, baseUrl = '') {
 ${draftWatermark}
 
 <div class="page">
-  <div class="content-flow">
-    <!-- ══ ENTÊTE IMAGE SIKA (NOUVEAU FICHIER) ══ -->
-    <img class="header-img" src="${baseUrl}/entete-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
+  <!-- ══ ENTÊTE IMAGE SIKA : fixé en haut à l'impression ══ -->
+  <img class="header-img" src="${baseUrl}/entete-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
 
+  <div class="print-scale">
+  <div class="content-flow">
     <!-- ══ BANDEAU DEVIS COMPACT ══ -->
     <div style="background: #1A3A8F; color: white; margin-bottom: 6px; border-radius: 4px; border-left: 6px solid #E30613; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between;">
       <div style="font-size: 16pt; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
@@ -564,18 +614,17 @@ ${draftWatermark}
     </table>` : ''}
   </div>
 
-  <!-- ══ BLOC BAS : SIGNATURE & PIED DE PAGE ══ -->
-  <div style="margin-top: auto; padding-top: 4px;">
+  <!-- ══ BLOC BAS : SIGNATURE ══ -->
+  <div class="signature-wrap" style="margin-top: auto; padding-top: 4px;">
     <!-- ══ SIGNATURE DIRECTION AGRANDIE ET BIEN VISIBLE ══ -->
     <div id="sika-signature-block" style="text-align: right; padding-right: 35px; margin-bottom: 4px; display: ${montrerSignature ? 'block' : 'none'};">
       <img src="${baseUrl}/signature.jpg" alt="Signature SIKA INDUSTRIE" style="height: 185px; max-height: 195px; width: auto; object-fit: contain; display: inline-block;" onerror="this.style.display='none'"/>
     </div>
-
-    <!-- ══ PIED DE PAGE SIKA (NOUVEAU FICHIER BIEN CENTRÉ) ══ -->
-    <div style="width: 100%; text-align: center;">
-      <img class="footer-img" src="${baseUrl}/pied-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
-    </div>
   </div>
+  </div>
+
+  <!-- ══ PIED DE PAGE SIKA : fixé en bas à l'impression ══ -->
+  <img class="footer-img" src="${baseUrl}/pied-sika.png" alt="SIKA INDUSTRIE" onerror="this.style.display='none'"/>
 
 </div>
 
