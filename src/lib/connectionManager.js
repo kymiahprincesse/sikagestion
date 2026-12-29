@@ -32,6 +32,8 @@ class ConnectionManager {
     this.listeners = []
     this.pendingOperations = []
     this.channels = new Map()
+    this.channelReconnectTimeouts = new Map()
+    this.channelRetryAttempts = new Map()
     this.boundHandleNetworkChange = null
     this.boundHandleVisibility = null
     this._destroyed = false
@@ -74,8 +76,13 @@ class ConnectionManager {
     }
     this.stopHeartbeat()
     if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout)
+    this.channelReconnectTimeouts.forEach((t) => clearTimeout(t))
+    this.channelReconnectTimeouts.clear()
+    this.channelRetryAttempts.clear()
     this.channels.forEach((config) => {
-      if (config?.instance) supabase.removeChannel(config.instance)
+      const inst = config?.instance
+      if (config) config.instance = null
+      if (inst) supabase.removeChannel(inst)
     })
     this.channels.clear()
     this.listeners = []
@@ -184,23 +191,50 @@ class ConnectionManager {
   }
 
   unregisterChannel(name) {
+    const t = this.channelReconnectTimeouts.get(name)
+    if (t) clearTimeout(t)
+    this.channelReconnectTimeouts.delete(name)
+    this.channelRetryAttempts.delete(name)
     const channel = this.channels.get(name)
-    if (channel?.instance) {
-      supabase.removeChannel(channel.instance)
-    }
     this.channels.delete(name)
+    if (channel?.instance) {
+      const inst = channel.instance
+      channel.instance = null
+      supabase.removeChannel(inst)
+    }
+  }
+
+  scheduleChannelReconnect(name) {
+    if (!this.isOnline || !this.channels.has(name) || this._destroyed) return
+    const existingTimer = this.channelReconnectTimeouts.get(name)
+    if (existingTimer) clearTimeout(existingTimer)
+
+    const attempts = this.channelRetryAttempts.get(name) || 0
+    const delay = Math.min(this.baseDelay * Math.pow(2, Math.min(attempts, 5)), this.maxDelay)
+    this.channelRetryAttempts.set(name, attempts + 1)
+
+    const timer = setTimeout(() => {
+      this.channelReconnectTimeouts.delete(name)
+      const config = this.channels.get(name)
+      if (config && this.isOnline && !this._destroyed) {
+        this.createChannel(name, config)
+      }
+    }, delay)
+    this.channelReconnectTimeouts.set(name, timer)
   }
 
   createChannel(name, config) {
     const existing = this.channels.get(name)
     if (existing?.instance) {
-      supabase.removeChannel(existing.instance)
+      const prev = existing.instance
       existing.instance = null
+      supabase.removeChannel(prev)
     }
 
     const { table, onInsert, onUpdate, onDelete, filter } = config
 
     let channel = supabase.channel(`realtime-${name}`)
+    config.instance = channel
 
     const changesConfig = { event: '*', schema: 'public', table }
     if (filter) changesConfig.filter = filter
@@ -220,9 +254,20 @@ class ConnectionManager {
     })
 
     channel.subscribe((status, err) => {
+      const currentConfig = this.channels.get(name)
+      // Ignorer les événements d'un canal déjà désinscrit ou remplacé
+      if (!currentConfig || currentConfig.instance !== channel) {
+        return
+      }
+
       logger.info(`📡 Canal ${name}: ${status}${err ? ' - ' + JSON.stringify(err) : ''}`)
-      // Le statut realtime est une source de vérité plus fiable que le simple ping REST
       if (status === 'SUBSCRIBED') {
+        this.channelRetryAttempts.set(name, 0)
+        const pendingTimer = this.channelReconnectTimeouts.get(name)
+        if (pendingTimer) {
+          clearTimeout(pendingTimer)
+          this.channelReconnectTimeouts.delete(name)
+        }
         const wasConnected = this.isSupabaseConnected
         this.isSupabaseConnected = true
         this.isReconnecting = false
@@ -232,22 +277,12 @@ class ConnectionManager {
           this.notifyListeners()
         }
       } else if (status === 'CHANNEL_ERROR' || status === 'CLOSED' || status === 'TIMED_OUT') {
-        this.isSupabaseConnected = false
-        this.notifyListeners()
-        
-        // Si le canal est supprimé volontairement (unmounted), il ne sera plus dans la map.
-        // On évite ainsi de planifier une reconnexion infinie.
+        // Ne pas faire basculer le statut global REST sur un simple événement de canal Realtime
         if (this.channels.has(name) && this.isOnline) {
-          this.scheduleReconnect()
+          this.scheduleChannelReconnect(name)
         }
       }
     })
-
-    // Mettre à jour l'instance dans la config
-    const config2 = this.channels.get(name)
-    if (config2) {
-      config2.instance = channel
-    }
 
     return channel
   }
@@ -264,7 +299,9 @@ class ConnectionManager {
   reconnectAllChannels() {
     this.channels.forEach((config, name) => {
       if (config.instance) {
-        supabase.removeChannel(config.instance)
+        const inst = config.instance
+        config.instance = null
+        supabase.removeChannel(inst)
       }
       this.createChannel(name, config)
     })

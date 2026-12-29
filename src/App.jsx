@@ -109,7 +109,7 @@ function App() {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) {
         supabase.realtime.setAuth(session.access_token);
-        connectionManager.reconnectAllChannels();
+        connectionManager.reconnectDisconnectedChannels();
       } else if (event === 'SIGNED_OUT' && !session && navigator.onLine && useAuthStore.getState().utilisateurConnecte) {
         useAuthStore.setState({ utilisateurConnecte: null, derniereActivite: null, sessionExpirant: false });
       }
