@@ -252,6 +252,11 @@ const Login = () => {
                 <div className="p-3 rounded-lg mb-4 text-sm" style={{ background: '#E8F5E9', color: 'var(--color-success)', fontWeight: 600 }}>
                   ✉️ Vérifiez votre boîte mail et cliquez sur le lien pour définir un nouveau mot de passe.
                 </div>
+                <button type="button" onClick={() => navigate(`/reset-password?mode=code&email=${encodeURIComponent(emailRecup.trim().toLowerCase())}`)}
+                  className="w-full py-2.5 rounded-xl font-bold mb-3"
+                  style={{ backgroundColor: '#E3F0FB', color: 'var(--color-primary)', fontSize: '13px', border: '1px solid var(--color-border)' }}>
+                  J'ai reçu un code à 6 chiffres
+                </button>
                 <button type="button" onClick={() => goBack('login')}
                   className="w-full py-3 rounded-xl font-bold text-white"
                   style={{ backgroundColor: 'var(--color-primary)', fontSize: '14px' }}>

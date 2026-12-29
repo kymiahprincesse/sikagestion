@@ -90,6 +90,18 @@ function App() {
 
   // Maintenir la session Supabase Auth & Realtime synchronisée sans déconnexion silencieuse
   useEffect(() => {
+    // Si Supabase renvoie un lien/erreur de récupération sur "/" ou "/login", rediriger vers /reset-password
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    const isRecoveryUrl =
+      hash.includes('type=recovery') ||
+      hash.includes('error_code=otp_expired') ||
+      (search.includes('type=recovery') && search.includes('token_hash='));
+    if (isRecoveryUrl && window.location.pathname !== '/reset-password') {
+      window.location.replace(`/reset-password${search}${hash}`);
+      return;
+    }
+
     const syncAuthAndRealtime = async () => {
       try {
         const { data } = await supabase.auth.getSession();
@@ -107,6 +119,12 @@ function App() {
     };
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        if (window.location.pathname !== '/reset-password') {
+          window.location.replace('/reset-password');
+        }
+        return;
+      }
       if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) {
         supabase.realtime.setAuth(session.access_token);
         connectionManager.reconnectDisconnectedChannels();

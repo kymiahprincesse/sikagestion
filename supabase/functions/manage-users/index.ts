@@ -210,13 +210,14 @@ Deno.serve(async (req) => {
     if (action === 'send-reset-email') {
       const email = String(payload.email || '').trim().toLowerCase()
       if (!email || !email.includes('@')) return json({ error: 'Email invalide' }, 400)
-      const appUrl = (payload.redirectTo || Deno.env.get('APP_URL') || '').replace(/\/$/, '')
-      const redirectTo = appUrl ? `${appUrl}/reset-password` : undefined
-      const { error } = await admin.auth.admin.generateLink({
-        type: 'recovery',
+      const rawRedirect = String(payload.redirectTo || Deno.env.get('APP_URL') || '').trim().replace(/\/$/, '')
+      const redirectTo = rawRedirect
+        ? (rawRedirect.endsWith('/reset-password') ? rawRedirect : `${rawRedirect}/reset-password`)
+        : undefined
+      const { error } = await admin.auth.resetPasswordForEmail(
         email,
-        options: redirectTo ? { redirectTo } : undefined,
-      })
+        redirectTo ? { redirectTo } : undefined,
+      )
       if (error) return json({ error: error.message }, 400)
       return json({ success: true })
     }
