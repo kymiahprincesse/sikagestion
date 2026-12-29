@@ -1253,9 +1253,11 @@ export default function ListeDevis() {
                       <span className="font-semibold" style={{ color: 'var(--color-primary)' }}>Établi par :</span> {devisSelectionne.etabliPar || 'SIKA INDUSTRIE'}
                     </p>
                     {(() => {
-                      const auteur = utilisateurs.find(u => 
-                        (u.nom && u.nom.toLowerCase() === devisSelectionne.etabliPar?.toLowerCase()) ||
-                        (u.login && u.login.toLowerCase() === devisSelectionne.etabliPar?.toLowerCase())
+                      const etabliLower = (devisSelectionne.etabliPar || '').toLowerCase();
+                      const auteur = utilisateurs.find(u =>
+                        (u.nom && u.nom.toLowerCase() === etabliLower) ||
+                        (u.login && u.login.toLowerCase() === etabliLower) ||
+                        (u.email && u.email.toLowerCase() === etabliLower)
                       );
                       return auteur?.telephone ? (
                         <p className="text-xs text-gray-500 pl-2">📞 {auteur.telephone}</p>

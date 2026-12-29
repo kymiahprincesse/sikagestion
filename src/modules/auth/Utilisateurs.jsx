@@ -183,6 +183,18 @@ const Utilisateurs = () => {
     if (!formData.nom || !formData.login) { afficherMessage('error', 'Nom et login obligatoires'); return; }
     const result = await modifierUtilisateur(modeEdition, formData);
     if (result?.success) {
+      if (utilisateurConnecte && (modeEdition === utilisateurConnecte.id || (result.utilisateur?.email && utilisateurConnecte.email && result.utilisateur.email.toLowerCase() === utilisateurConnecte.email.toLowerCase()))) {
+        useAuthStore.setState({
+          utilisateurConnecte: {
+            ...utilisateurConnecte,
+            nom: result.utilisateur.nom || utilisateurConnecte.nom,
+            login: result.utilisateur.login || utilisateurConnecte.login,
+            email: result.utilisateur.email || utilisateurConnecte.email,
+            telephone: result.utilisateur.telephone || '',
+            role: result.utilisateur.role || utilisateurConnecte.role,
+          }
+        });
+      }
       enregistrerAction('UTILISATEUR', 'MODIFICATION', `Utilisateur ${formData.nom} modifié`);
       afficherMessage('success', 'Utilisateur modifié avec succès');
       setModeEdition(null); setFormData({});

@@ -163,17 +163,7 @@ export function useForceSyncAll() {
         .order('id')
 
       if (!utilisateursRes.error && utilisateursRes.data?.length > 0) {
-        const utilisateurs = utilisateursRes.data.map(u => ({
-          id: u.id,
-          nom: u.nom,
-          login: u.login,
-          email: u.email || '',
-          role: u.role,
-          actif: u.is_actif,
-          auth_user_id: u.auth_user_id || null,
-          permissions: u.permissions || null,
-        }))
-        useUtilisateursStore.setState({ utilisateurs })
+        const utilisateurs = useUtilisateursStore.getState().mergeUtilisateursFromDb(utilisateursRes.data)
         logger.log(`✅ ${utilisateurs.length} utilisateurs synchronisés`)
       }
 

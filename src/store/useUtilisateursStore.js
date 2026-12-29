@@ -203,6 +203,14 @@ export const useUtilisateursStore = create(
         }
       },
 
+      mergeUtilisateursFromDb: (rows) => {
+        if (!Array.isArray(rows) || rows.length === 0) return [];
+        const localUsersMap = new Map(get().utilisateurs.map(u => [u.id, u]));
+        const mapped = rows.map(row => rowToUtilisateur(row, localUsersMap.get(row.id)));
+        set({ utilisateurs: mapped });
+        return mapped;
+      },
+
       getUtilisateurs: () => get().utilisateurs,
 
       getUtilisateurById: (id) => get().utilisateurs.find(u => u.id === id),

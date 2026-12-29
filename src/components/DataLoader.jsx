@@ -278,23 +278,28 @@ export default function DataLoader() {
 
         // UTILISATEURS
         if (!utilisateursRes.error && utilisateursRes.data?.length > 0) {
-          // Conserver les hash locaux existants pour ne pas casser l'authentification locale
-          const localUsersMap = new Map(useUtilisateursStore.getState().utilisateurs.map(u => [u.id, u]));
-          const utilisateurs = utilisateursRes.data.map(u => {
-            const localUser = localUsersMap.get(u.id);
-            return {
-              id: u.id,
-              nom: u.nom,
-              login: u.login,
-              email: u.email || '',
-              role: u.role,
-              actif: u.is_actif,
-              auth_user_id: u.auth_user_id || null,
-              permissions: u.permissions || null,
-              motDePasseHash: localUser?.motDePasseHash || null,
-            };
-          })
-          useUtilisateursStore.setState({ utilisateurs })
+          const utilisateurs = useUtilisateursStore.getState().mergeUtilisateursFromDb(utilisateursRes.data);
+          // Synchroniser aussi le profil en session (notamment telephone, nom, role)
+          const currentAuthUser = useAuthStore.getState().utilisateurConnecte;
+          if (currentAuthUser && !currentAuthUser.isFantome) {
+            const freshUser = utilisateurs.find(
+              u => u.id === currentAuthUser.id ||
+                   (u.email && currentAuthUser.email && u.email.toLowerCase() === currentAuthUser.email.toLowerCase())
+            );
+            if (freshUser) {
+              useAuthStore.setState({
+                utilisateurConnecte: {
+                  ...currentAuthUser,
+                  nom: freshUser.nom || currentAuthUser.nom,
+                  login: freshUser.login || currentAuthUser.login,
+                  email: freshUser.email || currentAuthUser.email,
+                  telephone: freshUser.telephone || '',
+                  role: freshUser.role || currentAuthUser.role,
+                  actif: freshUser.actif,
+                }
+              });
+            }
+          }
         }
 
         // MOUVEMENTS CAISSE

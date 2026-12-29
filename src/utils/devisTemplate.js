@@ -100,15 +100,17 @@ export function generateDevisHTML(data, baseUrl = '') {
 
     // Récupérer les informations de contact à jour de l'utilisateur ayant établi le devis
     if (infos.etabliPar && infos.etabliPar !== 'SIKA INDUSTRIE' && infos.etabliPar !== 'Utilisateur') {
+      const etabliLower = infos.etabliPar.toLowerCase();
       const existingUser = usersList.find(u =>
-        (u.nom && u.nom.toLowerCase() === infos.etabliPar.toLowerCase()) ||
-        (u.login && u.login.toLowerCase() === infos.etabliPar.toLowerCase()) ||
-        (u.prenomNom && u.prenomNom.toLowerCase() === infos.etabliPar.toLowerCase())
+        (u.nom && u.nom.toLowerCase() === etabliLower) ||
+        (u.login && u.login.toLowerCase() === etabliLower) ||
+        (u.email && u.email.toLowerCase() === etabliLower) ||
+        (u.prenomNom && u.prenomNom.toLowerCase() === etabliLower)
       );
       if (existingUser && existingUser.telephone) {
         // L'utilisateur existe et a un numéro, on force son numéro de téléphone
         infos.tel = existingUser.telephone;
-      } else if (user && user.telephone && (user.nom === infos.etabliPar || user.prenomNom === infos.etabliPar)) {
+      } else if (user && user.telephone && (user.nom === infos.etabliPar || user.prenomNom === infos.etabliPar || user.email === infos.etabliPar)) {
         infos.tel = user.telephone;
       }
       // Ne pas forcer companyTel si le numéro de l'utilisateur était déjà fourni

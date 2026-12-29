@@ -278,6 +278,7 @@ export const useAuthStore = create(
                   nom: userRow.nom,
                   login: userRow.login || (userRow.email ? userRow.email.split("@")[0] : ""),
                   email: userRow.email,
+                  telephone: userRow.telephone || '',
                   role: normalizeRole(userRow.role),
                   actif: userRow.is_actif,
                   auth_user_id: userRow.auth_user_id || authUserId,
