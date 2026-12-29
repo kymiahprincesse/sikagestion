@@ -42,7 +42,7 @@ const CLIENTS = [
     conditions_paiement: 30,
   },
   { nom: 'C2CI' },
-  { nom: 'SDTM' },
+  { nom: 'SDTM CI' },
 ];
 
 const DEVIS = [
@@ -112,7 +112,7 @@ const DEVIS = [
   },
   {
     seq: 1071,
-    client: 'SDTM',
+    client: 'SDTM CI',
     contact: 'M. WALID',
     site: 'Zone Ind de Bonoua',
     date: '2026-12-29',
