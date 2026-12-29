@@ -13,6 +13,9 @@ import { useJournalStore } from '../store/useJournalStore'
 
 import { useAuthStore } from '../store/useAuthStore'
 
+// Compteur de références par table pour éviter qu'un démontage ne coupe un canal encore utilisé
+const channelRefCounts = new Map()
+
 /**
  * Hook amélioré pour la synchronisation temps réel Supabase
  * Utilise le ConnectionManager pour une reconnexion automatique robuste
@@ -244,13 +247,23 @@ export function useSupabaseRealtimeEnhanced(tablesToSubscribe = []) {
         }
       }
 
-      connectionManager.registerChannel(config.name, channelConfig)
+      const currentCount = channelRefCounts.get(config.name) || 0
+      channelRefCounts.set(config.name, currentCount + 1)
+      if (currentCount === 0) {
+        connectionManager.registerChannel(config.name, channelConfig)
+      }
     })
 
-    // Cleanup - ne désinscrire qu'une fois
+    // Cleanup - ne désinscrire que lorsque le dernier composant abonné se démonte
     return () => {
       configsToApply.forEach(config => {
-        connectionManager.unregisterChannel(config.name)
+        const nextCount = (channelRefCounts.get(config.name) || 1) - 1
+        if (nextCount <= 0) {
+          channelRefCounts.delete(config.name)
+          connectionManager.unregisterChannel(config.name)
+        } else {
+          channelRefCounts.set(config.name, nextCount)
+        }
       })
     }
   }, [mapRow, utilisateurConnecte, tablesStr])

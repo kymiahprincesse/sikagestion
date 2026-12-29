@@ -44,7 +44,10 @@ class ConnectionManager {
     // Stabiliser les handlers pour pouvoir les retirer proprement
     this.boundHandleNetworkChange = (e) => this.handleNetworkChange(e.type === 'online')
     this.boundHandleVisibility = () => {
-      if (document.visibilityState === 'visible') this.checkConnection()
+      if (document.visibilityState === 'visible') {
+        this.reconnectAttempts = 0
+        this.checkConnection()
+      }
     }
 
     window.addEventListener('online', this.boundHandleNetworkChange)
@@ -108,7 +111,10 @@ class ConnectionManager {
         if (!wasConnected) {
           logger.info('✅ Connexion Supabase rétablie')
           this.reconnectAllChannels()
+        } else {
+          this.reconnectDisconnectedChannels()
         }
+        this.processPendingOperations()
       } else {
         this.isSupabaseConnected = false
         this.scheduleReconnect()
@@ -127,19 +133,19 @@ class ConnectionManager {
   }
 
   scheduleReconnect() {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout)
-    }
-
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      logger.info('⚠️ Limite de reconnexion atteinte. Vérifiez votre connexion réseau.')
+    if (!this.isOnline) {
       this.isReconnecting = false
       this.notifyListeners()
       return
     }
 
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout)
+    }
+
+    const exponent = Math.min(this.reconnectAttempts, 5)
     const delay = Math.min(
-      this.baseDelay * Math.pow(2, this.reconnectAttempts),
+      this.baseDelay * Math.pow(2, exponent),
       this.maxDelay
     )
 
@@ -186,6 +192,12 @@ class ConnectionManager {
   }
 
   createChannel(name, config) {
+    const existing = this.channels.get(name)
+    if (existing?.instance) {
+      supabase.removeChannel(existing.instance)
+      existing.instance = null
+    }
+
     const { table, onInsert, onUpdate, onDelete, filter } = config
 
     let channel = supabase.channel(`realtime-${name}`)
@@ -225,14 +237,8 @@ class ConnectionManager {
         
         // Si le canal est supprimé volontairement (unmounted), il ne sera plus dans la map.
         // On évite ainsi de planifier une reconnexion infinie.
-        if (this.channels.has(name)) {
-          // Si c'est une erreur d'authentification ou RLS (souvent associée à CHANNEL_ERROR lors de la souscription initiale sans session valide)
-          // on limite les tentatives pour ne pas spammer le serveur.
-          if (status === 'CHANNEL_ERROR' && this.reconnectAttempts > 3) {
-             logger.warn(`⚠️ Erreur persistante sur le canal ${name}, pause des reconnexions. Vérifiez l'authentification.`)
-          } else {
-            this.scheduleReconnect()
-          }
+        if (this.channels.has(name) && this.isOnline) {
+          this.scheduleReconnect()
         }
       }
     })
@@ -244,6 +250,15 @@ class ConnectionManager {
     }
 
     return channel
+  }
+
+  reconnectDisconnectedChannels() {
+    this.channels.forEach((config, name) => {
+      const state = config?.instance?.state
+      if (state !== 'joined' && state !== 'joining') {
+        this.createChannel(name, config)
+      }
+    })
   }
 
   reconnectAllChannels() {

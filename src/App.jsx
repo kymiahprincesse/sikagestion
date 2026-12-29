@@ -8,6 +8,7 @@ import { NotificationProvider } from './components/NotificationProvider'
 import Login from './modules/auth/Login'
 import ResetPassword from './modules/auth/ResetPassword'
 import { supabase } from './lib/supabaseClient'
+import { connectionManager } from './lib/connectionManager'
 import PWAInstallBanner from './components/PWAInstallBanner'
 import PWAUpdateNotice from './components/PWAUpdateNotice'
 import { NetworkStatusBanner } from './components/NetworkStatusBanner'
@@ -87,14 +88,52 @@ function App() {
     }
   }, [theme]);
 
-  // Si la session Supabase se termine (déconnexion, expiration), vider la session applicative
+  // Maintenir la session Supabase Auth & Realtime synchronisée sans déconnexion silencieuse
   useEffect(() => {
+    const syncAuthAndRealtime = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        let session = data?.session || null;
+        if (session?.expires_at && session.expires_at * 1000 - Date.now() < 5 * 60 * 1000) {
+          const { data: refreshed } = await supabase.auth.refreshSession();
+          if (refreshed?.session) session = refreshed.session;
+        }
+        if (session?.access_token) {
+          supabase.realtime.setAuth(session.access_token);
+        }
+      } catch {
+        // Ne pas déconnecter sur erreur réseau transitoire
+      }
+    };
+
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' && !session && useAuthStore.getState().utilisateurConnecte) {
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.access_token) {
+        supabase.realtime.setAuth(session.access_token);
+        connectionManager.reconnectAllChannels();
+      } else if (event === 'SIGNED_OUT' && !session && navigator.onLine && useAuthStore.getState().utilisateurConnecte) {
         useAuthStore.setState({ utilisateurConnecte: null, derniereActivite: null, sessionExpirant: false });
       }
     });
-    return () => sub?.subscription?.unsubscribe?.();
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void syncAuthAndRealtime();
+      }
+    };
+    const handleOnline = () => {
+      void syncAuthAndRealtime();
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      sub?.subscription?.unsubscribe?.();
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('online', handleOnline);
+    };
   }, []);
 
   return (

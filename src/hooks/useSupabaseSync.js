@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { supabase, checkConnection } from '../lib/supabaseClient'
+import { supabase } from '../lib/supabaseClient'
 import { connectionManager } from '../lib/connectionManager'
 
 export const useSupabaseSync = () => {
@@ -22,15 +22,15 @@ export const useSupabaseSync = () => {
   const verifyConnection = useCallback(async () => {
     safeSetState(s => ({ ...s, isChecking: true }))
     try {
-      const status = await checkConnection()
+      const connected = await connectionManager.checkConnection()
       safeSetState(s => ({
         ...s,
-        isConnected: status.connected,
-        lastCheck: status.timestamp,
-        error: status.error || null,
+        isConnected: connected,
+        lastCheck: new Date().toISOString(),
+        error: connected ? null : 'Connexion Supabase indisponible',
         isChecking: false
       }))
-      return status.connected
+      return connected
     } catch (err) {
       safeSetState(s => ({
         ...s,
@@ -44,7 +44,17 @@ export const useSupabaseSync = () => {
 
   useEffect(() => {
     isMountedRef.current = true
-    verifyConnection()
+    const current = connectionManager.getState()
+    safeSetState(s => ({
+      ...s,
+      isConnected: current.isSupabaseConnected,
+      isOnline: current.isOnline,
+      pendingOperations: current.pendingOperations,
+      reconnectAttempts: current.reconnectAttempts,
+      isReconnecting: current.isReconnecting,
+      isChecking: false,
+      lastCheck: current.isSupabaseConnected ? new Date().toISOString() : s.lastCheck
+    }))
 
     const unsubscribe = connectionManager.subscribe((managerState) => {
       safeSetState(s => ({
@@ -54,38 +64,17 @@ export const useSupabaseSync = () => {
         pendingOperations: managerState.pendingOperations,
         reconnectAttempts: managerState.reconnectAttempts,
         isReconnecting: managerState.isReconnecting,
-        lastCheck: new Date().toISOString()
+        isChecking: false,
+        error: managerState.isSupabaseConnected ? null : s.error,
+        lastCheck: managerState.isSupabaseConnected ? new Date().toISOString() : s.lastCheck
       }))
     })
-
-    let interval = null
-    let visibilityHandler = null
-
-    const startIntervals = () => {
-      interval = setInterval(() => {
-        if (document.visibilityState === 'visible') verifyConnection()
-      }, 30000)
-
-      visibilityHandler = () => {
-        if (document.visibilityState === 'visible') {
-          verifyConnection()
-          connectionManager.forceReconnect()
-        }
-      }
-      document.addEventListener('visibilitychange', visibilityHandler)
-    }
-
-    // Délai avant de démarrer les vérifications périodiques pour éviter le flood au montage
-    const startupDelay = setTimeout(startIntervals, 1000)
 
     return () => {
       isMountedRef.current = false
       unsubscribe()
-      clearTimeout(startupDelay)
-      if (interval) clearInterval(interval)
-      if (visibilityHandler) document.removeEventListener('visibilitychange', visibilityHandler)
     }
-  }, [verifyConnection, safeSetState])
+  }, [safeSetState])
 
   return {
     ...state,

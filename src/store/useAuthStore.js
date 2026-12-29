@@ -116,19 +116,31 @@ export const useAuthStore = create(
         }
       },
 
-      // Vérifie qu'une vraie session Supabase existe encore (sinon, déconnexion)
+      // Vérifie qu'une vraie session Supabase existe encore (tente un refresh avant de conclure à l'absence de session)
       verifierSessionSupabase: async () => {
         try {
-          const { data } = await supabase.auth.getSession();
-          if (!data?.session) {
+          if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            return Boolean(get().utilisateurConnecte);
+          }
+          const { data, error } = await supabase.auth.getSession();
+          let session = data?.session || null;
+
+          if (!session || (session.expires_at && session.expires_at * 1000 - Date.now() < 5 * 60 * 1000)) {
+            const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+            if (!refreshErr && refreshed?.session) {
+              session = refreshed.session;
+            }
+          }
+
+          if (!session && !error) {
             if (get().utilisateurConnecte) {
               set({ utilisateurConnecte: null, derniereActivite: null, sessionExpirant: false });
             }
             return false;
           }
-          return true;
+          return Boolean(session || get().utilisateurConnecte);
         } catch {
-          return false;
+          return Boolean(get().utilisateurConnecte);
         }
       },
 
@@ -172,7 +184,6 @@ export const useAuthStore = create(
         const { utilisateurConnecte } = get();
         if (utilisateurConnecte) {
           set({ derniereActivite: Date.now(), sessionExpirant: false });
-          get().demarrerTimeout();
         }
       },
 
@@ -180,33 +191,12 @@ export const useAuthStore = create(
         const { timeoutId, avertissementId } = get();
         if (timeoutId) clearTimeout(timeoutId);
         if (avertissementId) clearTimeout(avertissementId);
-
-        const newAvertissementId = setTimeout(() => {
-          set({ sessionExpirant: true });
-        }, AVERTISSEMENT_INACTIVITE);
-
-        const newTimeoutId = setTimeout(() => {
-          const { utilisateurConnecte: currentUser } = get();
-          if (currentUser) {
-            auditLogger.logSessionExpiree(currentUser);
-          }
-          get().logout();
-        }, TIMEOUT_INACTIVITE);
-
-        set({ timeoutId: newTimeoutId, avertissementId: newAvertissementId });
+        set({ timeoutId: null, avertissementId: null, sessionExpirant: false });
       },
 
       verifierSession: () => {
-        const { utilisateurConnecte, derniereActivite } = get();
-        if (utilisateurConnecte && derniereActivite) {
-          const tempsEcoule = Date.now() - derniereActivite;
-          if (tempsEcoule > TIMEOUT_INACTIVITE) {
-            get().logout();
-            return false;
-          }
-          return true;
-        }
-        return false;
+        const { utilisateurConnecte } = get();
+        return Boolean(utilisateurConnecte);
       }
     }),
     {

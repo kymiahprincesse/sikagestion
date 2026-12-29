@@ -430,22 +430,33 @@ export default function DataLoader() {
     if (!utilisateurConnecte) return
 
     const handleOnline = () => {
+      void offlineQueue.processQueue()
       void loadAllData('online')
     }
     const handleFocus = () => {
+      if (navigator.onLine) void offlineQueue.processQueue()
       void loadAllData('focus')
     }
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
+        if (navigator.onLine) void offlineQueue.processQueue()
         void loadAllData('visibility')
       }
     }
+
+    const periodicSync = setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        void offlineQueue.processQueue()
+        void loadAllData('periodic')
+      }
+    }, 120000)
 
     window.addEventListener('online', handleOnline)
     window.addEventListener('focus', handleFocus)
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
+      clearInterval(periodicSync)
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('focus', handleFocus)
       document.removeEventListener('visibilitychange', handleVisibility)
