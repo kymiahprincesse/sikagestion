@@ -23,6 +23,33 @@ import { useSupabaseRealtimeEnhanced } from '../../hooks/useSupabaseRealtimeEnha
 const STATUTS = ['BROUILLON', 'EN_ATTENTE', 'VALIDE', 'FACTURE', 'ANNULE']
 const TYPES = ['CALORIFUGE', 'PLIAGE', 'RESERVOIR', 'SOUDURE', 'CHARPENTE', 'TUYAUTERIE', 'CHAUDRONNERIE']
 
+const parseNumeroDevis = (numero) => {
+  const str = String(numero || '').trim()
+  const matchFull = str.match(/N°?\s*(\d+)\s*\/\s*SIKA\s*\/\s*(\d{4})/i)
+  if (matchFull) {
+    return { annee: parseInt(matchFull[2], 10), seq: parseInt(matchFull[1], 10) }
+  }
+  const matchSeq = str.match(/(\d+)/)
+  return { annee: 0, seq: matchSeq ? parseInt(matchSeq[1], 10) : 0 }
+}
+
+const getDateTimestamp = (d) => {
+  const raw = d?.date || d?.dateDevis || d?.date_devis || d?.dateCreation || d?.created_at || ''
+  if (!raw) return 0
+  const ts = new Date(raw).getTime()
+  return Number.isNaN(ts) ? 0 : ts
+}
+
+const comparerDevisRecents = (a, b) => {
+  const dateDiff = getDateTimestamp(b) - getDateTimestamp(a)
+  if (dateDiff !== 0) return dateDiff
+  const numA = parseNumeroDevis(a?.numero)
+  const numB = parseNumeroDevis(b?.numero)
+  if (numB.annee !== numA.annee) return numB.annee - numA.annee
+  if (numB.seq !== numA.seq) return numB.seq - numA.seq
+  return String(b?.numero || '').localeCompare(String(a?.numero || ''), 'fr', { numeric: true })
+}
+
 export default function ListeDevis() {
   useSupabaseRealtimeEnhanced(['devis', 'lignes_devis'])
   const navigate = useNavigate()
@@ -40,7 +67,7 @@ export default function ListeDevis() {
   const [filtreDateFin, setFiltreDateFin] = useState('')
   const [filtreClient, setFiltreClient] = useState('')
   const [showSignaturePad, setShowSignaturePad] = useState(false)
-  const [sorting, setSorting] = useState([{ id: 'date', desc: true }])
+  const [sorting, setSorting] = useState([{ id: 'date', desc: true }, { id: 'numero', desc: true }])
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 20 })
   const [devisSelectionne, setDevisSelectionne] = useState(null)
   const [showModalVoir, setShowModalVoir] = useState(false)
@@ -147,7 +174,7 @@ export default function ListeDevis() {
                         (!filtreDateFin || d.date <= filtreDateFin)
       
       return matchRecherche && matchType && matchStatut && matchClient && matchDate
-    })
+    }).sort(comparerDevisRecents)
   }, [devisAvecClients, recherche, filtreType, filtreStatut, filtreClient, filtreDateDebut, filtreDateFin])
 
   const statistiques = useMemo(() => {
@@ -612,6 +639,13 @@ export default function ListeDevis() {
     {
       accessorKey: 'numero',
       header: 'N° Devis',
+      sortingFn: (rowA, rowB) => {
+        const numA = parseNumeroDevis(rowA.original?.numero)
+        const numB = parseNumeroDevis(rowB.original?.numero)
+        if (numA.annee !== numB.annee) return numA.annee - numB.annee
+        if (numA.seq !== numB.seq) return numA.seq - numB.seq
+        return String(rowA.original?.numero || '').localeCompare(String(rowB.original?.numero || ''), 'fr', { numeric: true })
+      },
       cell: info => <span className="font-bold text-navy text-xs whitespace-nowrap">{info.getValue()}</span>
     },
     {
