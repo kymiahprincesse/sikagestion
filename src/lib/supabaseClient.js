@@ -66,7 +66,24 @@ export const checkConnection = async () => {
       .rpc('sika_healthcheck')
       .abortSignal(controller.signal)
 
-    if (error) throw error
+    if (error) {
+      // Si la RPC sika_healthcheck n'est pas encore déployée (PGRST202 / 404), vérifier /auth/v1/settings
+      const isMissingRpc = error?.code === 'PGRST202' || String(error?.message || '').includes('sika_healthcheck')
+      if (!isMissingRpc) throw error
+
+      const authRes = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
+        },
+      })
+      if (!authRes.ok) {
+        throw new Error(`Supabase Auth indisponible (HTTP ${authRes.status})`)
+      }
+    }
     return { connected: true, timestamp: new Date().toISOString() }
   } catch (error) {
     const isTimeout = error?.name === 'AbortError' || error?.name === 'TimeoutError'
