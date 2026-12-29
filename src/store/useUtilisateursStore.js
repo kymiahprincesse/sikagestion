@@ -51,32 +51,31 @@ async function callManageUsers(action, payload) {
     });
     if (authError) throw authError;
     
-    const dbUser = {
+    const dbClient = supabaseAdmin || supabase;
+    const dbUserToInsert = {
       email: payload.email,
       nom: payload.nom,
       role: payload.role,
       telephone: payload.telephone || null,
       is_actif: true,
-      auth_user_id: authData.user.id
     };
-    
-    // We must insert into DB, but Supabase doesn't have auth_user_id column!
-    // Wait, since we are doing direct auth, we don't need auth_user_id column if we map by email!
-    // Let's insert anyway without auth_user_id.
-    const dbUserToInsert = { ...dbUser };
-    delete dbUserToInsert.auth_user_id;
-    
-    const { data, error } = await supabase.from('utilisateurs').insert(dbUserToInsert).select().single();
+
+    const { data, error } = await dbClient.from('utilisateurs').insert(dbUserToInsert).select().single();
     if (error) {
       // Rollback Auth creation
       await supabaseAdmin.auth.admin.deleteUser(authData.user.id);
       throw error;
     }
-    
+
     return { user: { ...data, auth_user_id: authData.user.id } };
   }
-  
+
   if (action === 'delete') {
+    const dbClient = supabaseAdmin || supabase;
+    if (payload.id) {
+      const { error: dbErr } = await dbClient.from('utilisateurs').delete().eq('id', payload.id);
+      if (dbErr) throw dbErr;
+    }
     if (payload.auth_user_id) {
       await supabaseAdmin.auth.admin.deleteUser(payload.auth_user_id);
     }
@@ -120,16 +119,18 @@ async function callManageUsers(action, payload) {
   throw new Error('Action non supportée');
 }
 
-function rowToUtilisateur(row, localUser = null) {
+function rowToUtilisateur(row, localUser = null, authUserId = null) {
+  const email = row.email || '';
+  const fallbackLogin = email ? email.split('@')[0] : '';
   return {
     id: row.id,
-    nom: row.nom,
-    login: row.login || (row.email ? row.email.split("@")[0] : ""),
-    email: row.email || '',
+    nom: row.nom || fallbackLogin || '',
+    login: row.login || fallbackLogin || '',
+    email,
     telephone: row.telephone || '',
-    role: normalizeRole(row.role) || row.role,
-    actif: row.is_actif,
-    auth_user_id: row.auth_user_id || null,
+    role: normalizeRole(row.role) || row.role || '',
+    actif: row.is_actif ?? row.actif ?? true,
+    auth_user_id: row.auth_user_id || authUserId || localUser?.auth_user_id || null,
     // NOTE: Les mots de passe et hash ne sont JAMAIS exposés ici
     motDePasseHash: localUser?.motDePasseHash || null,
     permissions: row.permissions || null,
@@ -177,9 +178,25 @@ export const useUtilisateursStore = create(
             return;
           }
 
+          // Associer les comptes Supabase Auth par email (si service_role configuré)
+          const authMap = new Map();
+          if (supabaseAdmin) {
+            try {
+              const { data: authList } = await supabaseAdmin.auth.admin.listUsers();
+              for (const au of authList?.users || []) {
+                if (au.email) authMap.set(au.email.toLowerCase(), au.id);
+              }
+            } catch (authErr) {
+              logger.warn('listUsers authMap:', authErr?.message);
+            }
+          }
+
           // Utiliser les données de Supabase tout en conservant les hash locaux
           const localUsersMap = new Map(get().utilisateurs.map(u => [u.id, u]));
-          const supabaseUsers = data.map(row => rowToUtilisateur(row, localUsersMap.get(row.id)));
+          const supabaseUsers = data.map(row => {
+            const authId = row.email ? authMap.get(row.email.toLowerCase()) : null;
+            return rowToUtilisateur(row, localUsersMap.get(row.id), authId);
+          });
           set({ utilisateurs: supabaseUsers });
         } catch (err) {
           logger.error('fetchUtilisateurs:', err.message);
@@ -195,7 +212,7 @@ export const useUtilisateursStore = create(
       verifierIdentifiants: async (identifiant, motDePasse) => {
         const id = (identifiant || '').trim().toLowerCase();
         const utilisateur = get().utilisateurs.find(
-          u => (u.login.toLowerCase() === id || (u.email && u.email.toLowerCase() === id)) && u.actif
+          u => ((u.login || '').toLowerCase() === id || (u.email || '').toLowerCase() === id) && u.actif
         );
         
         if (!utilisateur) {
@@ -292,14 +309,14 @@ export const useUtilisateursStore = create(
             
             const localUser = {
               nom: utilisateur.nom,
-              /* login: utilisateur.login, (Supprimé car inexistant en BDD) */
               email: utilisateur.email || null,
               role: roleToSend,
+              telephone: utilisateur.telephone || null,
               is_actif: true
-              // Suppression de telephone car il n'existe pas dans la BDD Supabase
             };
             
-            const { data, error } = await supabase.from('utilisateurs').insert(localUser).select().single();
+            const dbClient = supabaseAdmin || supabase;
+            const { data, error } = await dbClient.from('utilisateurs').insert(localUser).select().single();
             if (error) throw error;
             
             const newUser = rowToUtilisateur(data, { motDePasseHash: nouveauHash });
@@ -319,7 +336,7 @@ export const useUtilisateursStore = create(
         }
       },
 
-      modifierUtilisateur: (id, modifications) => {
+      modifierUtilisateur: async (id, modifications) => {
         const { utilisateurs } = get();
         const index = utilisateurs.findIndex(u => u.id === id);
         if (index === -1) return { success: false, message: 'Utilisateur non trouvé' };
@@ -333,24 +350,31 @@ export const useUtilisateursStore = create(
             return { success: false, message: 'Cet email est déjà utilisé par un autre compte' };
           }
         }
+        const updatedUser = {
+          ...utilisateurs[index],
+          ...modifications,
+          role: normalizeRole(modifications.role) || modifications.role || utilisateurs[index].role,
+        };
+
+        const dbClient = supabaseAdmin || supabase;
+        const { error } = await dbClient.from('utilisateurs').update({
+          nom: updatedUser.nom,
+          email: updatedUser.email || null,
+          role: updatedUser.role,
+          telephone: updatedUser.telephone || null,
+          is_actif: updatedUser.actif,
+        }).eq('id', id);
+
+        if (error) {
+          logger.error('Supabase modifierUtilisateur:', error.message);
+          return { success: false, message: error.message || 'Erreur lors de la sauvegarde dans Supabase' };
+        }
+
         const modifies = [...utilisateurs];
-        modifies[index] = { ...modifies[index], ...modifications };
+        modifies[index] = updatedUser;
         set({ utilisateurs: modifies });
 
-        supabase.from('utilisateurs').update({
-          nom: modifies[index].nom,
-          /* login: modifies[index].login, (Supprimé car inexistant en BDD) */
-          email: modifies[index].email || null,
-          role: modifies[index].role,
-          is_actif: modifies[index].actif,
-          permissions: modifies[index].permissions || null,
-        }).eq('id', id).then(({ error }) => {
-          if (error) logger.error('Supabase modifierUtilisateur:', error.message);
-        }).catch((err) => {
-          logger.error('Erreur modifierUtilisateur:', err.message);
-        });
-
-        return { success: true, utilisateur: modifies[index] };
+        return { success: true, utilisateur: updatedUser };
       },
 
       changerMotDePasse: async (id, ancienMotDePasse, nouveauMotDePasse) => {
@@ -442,19 +466,20 @@ export const useUtilisateursStore = create(
         return { success: true, message: 'Mot de passe réinitialisé avec succès' };
       },
 
-      toggleActif: (id) => {
+      toggleActif: async (id) => {
         const { utilisateurs } = get();
         const index = utilisateurs.findIndex(u => u.id === id);
         if (index === -1) return { success: false, message: 'Utilisateur non trouvé' };
+        const nextActif = !utilisateurs[index].actif;
+        const dbClient = supabaseAdmin || supabase;
+        const { error } = await dbClient.from('utilisateurs').update({ is_actif: nextActif }).eq('id', id);
+        if (error) {
+          logger.error('Supabase toggleActif:', error.message);
+          return { success: false, message: error.message || 'Erreur lors du changement de statut' };
+        }
         const modifies = [...utilisateurs];
-        modifies[index] = { ...modifies[index], actif: !modifies[index].actif };
+        modifies[index] = { ...modifies[index], actif: nextActif };
         set({ utilisateurs: modifies });
-
-        supabase.from('utilisateurs').update({ is_actif: modifies[index].actif }).eq('id', id).then(({ error }) => {
-          if (error) logger.error('Supabase toggleActif:', error.message);
-        }).catch((err) => {
-          logger.error('Erreur toggleActif:', err.message);
-        });
 
         return { success: true, utilisateur: modifies[index] };
       },

@@ -153,7 +153,12 @@ const Utilisateurs = () => {
     .filter(u => {
       if (!recherche.trim()) return true;
       const q = recherche.toLowerCase();
-      return u.nom.toLowerCase().includes(q) || u.login.toLowerCase().includes(q) || u.role.toLowerCase().includes(q);
+      return (
+        (u.nom || '').toLowerCase().includes(q) ||
+        (u.login || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.role || '').toLowerCase().includes(q)
+      );
     });
 
   const stats = {
@@ -175,7 +180,7 @@ const Utilisateurs = () => {
   };
 
   const handleSauvegarderEdition = async () => {
-    if (!formData.nom || !formData.login || !formData.telephone) { afficherMessage('error', 'Nom, login et téléphone obligatoires'); return; }
+    if (!formData.nom || !formData.login) { afficherMessage('error', 'Nom et login obligatoires'); return; }
     const result = await modifierUtilisateur(modeEdition, formData);
     if (result?.success) {
       enregistrerAction('UTILISATEUR', 'MODIFICATION', `Utilisateur ${formData.nom} modifié`);
@@ -226,7 +231,7 @@ const Utilisateurs = () => {
   };
 
   const handleSauvegarderAjout = async () => {
-    if (!formData.nom || !formData.login || !formData.motDePasse || !formData.telephone) { afficherMessage('error', 'Tous les champs (y compris le téléphone) sont obligatoires'); return; }
+    if (!formData.nom || !formData.login || !formData.motDePasse) { afficherMessage('error', 'Nom, login et mot de passe sont obligatoires'); return; }
     if (!formData.email) { afficherMessage('error', 'L\'email est obligatoire pour créer un compte Supabase'); return; }
     if (formData.motDePasse.length < 6) { afficherMessage('error', 'Minimum 6 caractères pour le mot de passe'); return; }
 
@@ -398,7 +403,7 @@ const Utilisateurs = () => {
                 ))}
               </div>
               <button
-                onClick={() => { setModeAjout(!modeAjout); setFormData({ nom: '', login: '', motDePasse: '', role: 'TECHNICIEN', telephone: '' }); setModeEdition(null); setModeMotDePasse(null); }}
+                onClick={() => { setModeAjout(!modeAjout); setFormData({ nom: '', login: '', email: '', motDePasse: '', role: 'TECHNICIEN', telephone: '' }); setModeEdition(null); setModeMotDePasse(null); }}
                 style={{ background: 'var(--color-accent)', color: 'white', border: 'none', borderRadius: '8px', padding: '9px 18px', fontWeight: 700, cursor: 'pointer', fontSize: '13px', whiteSpace: 'nowrap' }}
               >
                 ➕ Nouvel utilisateur
@@ -416,7 +421,7 @@ const Utilisateurs = () => {
                   <InputField label="Nom complet" value={formData.nom || ''} onChange={e => setFormData({ ...formData, nom: e.target.value })} placeholder="Ex: KOUASSI Jean" required autoComplete="off" />
                   <InputField label="Login" value={formData.login || ''} onChange={e => setFormData({ ...formData, login: e.target.value })} placeholder="Ex: kouassi.j" required autoComplete="off" />
                   <InputField label="Email" type="email" value={formData.email || ''} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="Ex: nom@sikaindustrie.ci" required autoComplete="off" />
-                  <InputField label="Téléphone" value={formData.telephone || ''} onChange={e => setFormData({ ...formData, telephone: e.target.value })} placeholder="Ex: 07 97 25 25 26" required autoComplete="off" />
+                  <InputField label="Téléphone" value={formData.telephone || ''} onChange={e => setFormData({ ...formData, telephone: e.target.value })} placeholder="Ex: 07 97 25 25 26" autoComplete="off" />
                   <div>
                     <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 600, color: 'var(--color-primary)' }}>
                       Mot de passe <span style={{ color: 'var(--color-accent)' }}>*</span>
@@ -490,7 +495,7 @@ const Utilisateurs = () => {
                             <InputField label="Nom" value={formData.nom || ''} onChange={e => setFormData({ ...formData, nom: e.target.value })} required autoComplete="off" />
                             <InputField label="Login" value={formData.login || ''} onChange={e => setFormData({ ...formData, login: e.target.value })} required autoComplete="off" />
                             <InputField label="Email" type="email" value={formData.email || ''} onChange={e => setFormData({ ...formData, email: e.target.value })} placeholder="adresse@sikaindustrie.ci" autoComplete="off" />
-                            <InputField label="Téléphone" value={formData.telephone || ''} onChange={e => setFormData({ ...formData, telephone: e.target.value })} placeholder="07 97 25 25 26" required autoComplete="off" />
+                            <InputField label="Téléphone" value={formData.telephone || ''} onChange={e => setFormData({ ...formData, telephone: e.target.value })} placeholder="07 97 25 25 26" autoComplete="off" />
                             <div>
                               <label style={{ display: 'block', marginBottom: '4px', fontSize: '13px', fontWeight: 600, color: 'var(--color-primary)' }}>Rôle</label>
                               <select value={formData.role || ''} onChange={e => setFormData({ ...formData, role: e.target.value })}
@@ -756,7 +761,7 @@ const Utilisateurs = () => {
                                 <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: rc.couleur, color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: 800 }}>
                                   {getInitiales(u.nom)}
                                 </div>
-                                <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>{u.nom.split(' ')[0]}</span>
+                                <span style={{ fontSize: '11px', color: 'var(--color-primary)', fontWeight: 600 }}>{(u.nom || u.email || '?').split(' ')[0]}</span>
                                 {!u.actif && <span style={{ fontSize: '9px', color: 'var(--color-accent)' }}>⊘</span>}
                               </div>
                             ))}

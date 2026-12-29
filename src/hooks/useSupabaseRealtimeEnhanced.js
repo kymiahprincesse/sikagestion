@@ -154,8 +154,9 @@ export function useSupabaseRealtimeEnhanced(tablesToSubscribe = []) {
         }
       case 'utilisateurs':
         return {
-          id: row.id, nom: row.nom, login: row.login, email: row.email || '',
-          role: row.role, actif: row.is_actif, auth_user_id: row.auth_user_id || null,
+          id: row.id, nom: row.nom || '', login: row.login, email: row.email || '',
+          telephone: row.telephone || '',
+          role: row.role, is_actif: row.is_actif, actif: row.is_actif, auth_user_id: row.auth_user_id || null,
           permissions: row.permissions || null
         }
 

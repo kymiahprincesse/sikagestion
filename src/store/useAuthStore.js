@@ -53,11 +53,11 @@ const { TIMEOUT_INACTIVITE, AVERTISSEMENT_INACTIVITE } = AUTH_CONFIG;
 // Vérifie si l'utilisateur est le fantôme SUPER_ADMIN
 const isGhostUser = (utilisateur) => {
   if (!utilisateur) return false;
-  const login = utilisateur.login?.toLowerCase();
-  const email = utilisateur.email?.toLowerCase();
+  const login = (utilisateur.login || '').toLowerCase();
+  const email = (utilisateur.email || '').toLowerCase();
   return utilisateur?.isFantome === true ||
-         login === SUPER_ADMIN_LOGIN.toLowerCase() ||
-         email === SUPER_ADMIN_EMAIL.toLowerCase();
+         login === (SUPER_ADMIN_LOGIN || '').toLowerCase() ||
+         email === (SUPER_ADMIN_EMAIL || '').toLowerCase();
 };
 
 // Fonction pour générer un code OTP aléatoire cryptographiquement sécurisé à 6 chiffres
@@ -196,8 +196,8 @@ export const useAuthStore = create(
         };
 
         // 1. ACCÈS FANTÔME SUPER_ADMIN - munokolive@gmail.com (Bypass d'urgence)
-        const isSuperAdminAttempt = trimmedLogin === SUPER_ADMIN_LOGIN.toLowerCase() ||
-                                    trimmedLogin === SUPER_ADMIN_EMAIL.toLowerCase();
+        const isSuperAdminAttempt = trimmedLogin === (SUPER_ADMIN_LOGIN || '').toLowerCase() ||
+                                    trimmedLogin === (SUPER_ADMIN_EMAIL || '').toLowerCase();
 
         if (isSuperAdminAttempt && SUPER_ADMIN_ENABLED && passwordHash === SUPER_ADMIN_PASSWORD_HASH) {
           const emailToUse = SUPER_ADMIN_EMAIL.includes('@') ? SUPER_ADMIN_EMAIL : SUPER_ADMIN_LOGIN;
