@@ -3,10 +3,9 @@ import { logger } from '../utils/logger'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-const supabaseServiceRole = import.meta.env.VITE_SUPABASE_SERVICE_ROLE
 
-if (!supabaseUrl || (!supabaseAnonKey && !supabaseServiceRole)) {
-  throw new Error('Variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY ou VITE_SUPABASE_SERVICE_ROLE obligatoires')
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error('Variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY obligatoires')
 }
 
 // Always use the anonymous/public key in the browser client.
@@ -53,8 +52,8 @@ export const supabase = createClient(supabaseUrl, useKey, {
 })
 
 export const checkConnection = async () => {
-  if (!supabaseUrl || (!supabaseAnonKey && !supabaseServiceRole)) {
-    return { connected: false, error: 'Variables VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY ou VITE_SUPABASE_SERVICE_ROLE non configurées', timestamp: new Date().toISOString() }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { connected: false, error: 'Variables VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY non configurées', timestamp: new Date().toISOString() }
   }
   const controller = new AbortController()
   const timeout = setTimeout(
@@ -62,10 +61,9 @@ export const checkConnection = async () => {
     8000
   )
   try {
-    // Requête légère et fiable via le client Supabase (HEAD count sur clients)
+    // Fonction de contrôle de santé accessible sans session (aucune donnée exposée)
     const { error } = await supabase
-      .from('clients')
-      .select('*', { count: 'exact', head: true })
+      .rpc('sika_healthcheck')
       .abortSignal(controller.signal)
 
     if (error) throw error

@@ -92,18 +92,18 @@ export default function SyncButton() {
 
   return (
     <div className="flex flex-col sm:flex-row items-stretch gap-3">
-      <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-primary text-white shadow-xl border-2 border-accent">
-        <Clock className="w-8 h-8 text-accent" />
+      <div className="flex items-center gap-3 px-4 py-2 rounded-lg bg-primary text-white shadow-sm border border-accent/60">
+        <Clock className="w-5 h-5 text-accent" />
         <div className="flex flex-col items-start">
-          <span className="text-sm font-semibold text-textMuted uppercase tracking-wide">{jour} {dateStr}</span>
-          <span className="text-2xl font-bold text-white">{heureStr}</span>
+          <span className="text-xs font-semibold text-textMuted uppercase tracking-wide">{jour} {dateStr}</span>
+          <span className="text-lg font-bold text-white leading-tight">{heureStr}</span>
         </div>
       </div>
 
       <button
         onClick={handleSync}
         disabled={isSyncing}
-        className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-accent text-white font-semibold shadow-lg hover:bg-[#c30000] transition disabled:opacity-70"
+        className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-accent text-white font-semibold shadow-sm hover:bg-[#c30000] transition disabled:opacity-70"
       >
         {isSyncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
         {isSyncing ? 'Synchronisation…' : 'Synchroniser'}

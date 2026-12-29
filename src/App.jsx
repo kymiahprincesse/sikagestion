@@ -6,6 +6,8 @@ import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import { NotificationProvider } from './components/NotificationProvider'
 import Login from './modules/auth/Login'
+import ResetPassword from './modules/auth/ResetPassword'
+import { supabase } from './lib/supabaseClient'
 import PWAInstallBanner from './components/PWAInstallBanner'
 import PWAUpdateNotice from './components/PWAUpdateNotice'
 import { NetworkStatusBanner } from './components/NetworkStatusBanner'
@@ -85,6 +87,16 @@ function App() {
     }
   }, [theme]);
 
+  // Si la session Supabase se termine (déconnexion, expiration), vider la session applicative
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' && !session && useAuthStore.getState().utilisateurConnecte) {
+        useAuthStore.setState({ utilisateurConnecte: null, derniereActivite: null, sessionExpirant: false });
+      }
+    });
+    return () => sub?.subscription?.unsubscribe?.();
+  }, []);
+
   return (
     <ErrorBoundary>
     <NotificationProvider>
@@ -92,11 +104,14 @@ function App() {
         <Suspense fallback={<PageChargement />}>
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/" element={<Layout />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
 
               {/* TABLEAU DE BORD */}
               <Route path="dashboard" element={<DashboardEnhanced />} />
+              {/* Factures : redirigé vers les devis (module factures non disponible) */}
+              <Route path="factures" element={<Navigate to="/devis/liste" replace />} />
               <Route path="rapport" element={<Rapport />} />
 
               {/* RÉFÉRENTIEL CLIENTS */}
@@ -133,6 +148,8 @@ function App() {
               <Route path="utilisateurs" element={<AdminRoute><Utilisateurs /></AdminRoute>} />
               <Route path="tour-de-controle" element={<AdminRoute><TourDeControle /></AdminRoute>} />
               <Route path="parametres" element={<AdminRoute><Parametres /></AdminRoute>} />
+              {/* Route inconnue : retour au tableau de bord (évite une page vide) */}
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Route>
           </Routes>
         </Suspense>

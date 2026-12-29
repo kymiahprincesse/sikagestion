@@ -24,26 +24,18 @@ Dans Coolify, ajoute ces variables dans la section `Environment Variables` et `B
 ```env
 VITE_SUPABASE_URL=https://your-project-id.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key-here
-VITE_SUPER_ADMIN_LOGIN=superadmin@sika.ci
-VITE_SUPER_ADMIN_PASSWORD_HASH=sha256_hash_of_password
-VITE_SIKA_SALT=sika_local_auth_salt_2024
-VITE_SIKA_MGMT_SECRET=sika_industrie_admin_2026_secure
-VITE_APP_URL=https://app.example.com
+VITE_APP_URL=https://sikagestion2026.online
 VITE_APP_VERSION=1.0.0
 VITE_DEBUG_MODE=false
-VITE_ENABLE_PUSH_NOTIFICATIONS=false
 VITE_ENABLE_OFFLINE_MODE=true
-# Optional
-# VITE_VAPID_PUBLIC_KEY=your_vapid_key
-# VITE_PDF_API_KEY=your_pdf_service_key
-# VITE_EMAIL_SERVICE_API_KEY=your_email_api_key
 ```
 
-### Remarques importantes
+### Remarques importantes (mise à jour 29/12/2026)
 - `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` sont obligatoires.
-- `VITE_SUPER_ADMIN_PASSWORD_HASH` doit être un hash SHA-256 du mot de passe + salt.
-- `VITE_SIKA_MGMT_SECRET` est une clé secrète qui doit rester privée.
-- Conserve les valeurs sensibles dans Coolify, pas dans le dépôt Git.
+- **Tout ce qui commence par `VITE_` est public** : ne jamais mettre de clé secrète dans ces variables.
+- Les variables `VITE_SUPABASE_SERVICE_ROLE`, `VITE_SUPER_ADMIN_*`, `VITE_SIKA_SALT` et `VITE_SIKA_MGMT_SECRET` sont **supprimées** : les retirer de Coolify.
+- La gestion des utilisateurs passe par la fonction Edge Supabase `manage-users` (la clé service_role reste côté Supabase).
+- La connexion passe uniquement par Supabase Auth (pas de mot de passe ni de hash dans le navigateur).
 - Si tu modifies une variable `VITE_...`, tu dois redéployer l'image.
 
 ## Variante Supabase recommandée
@@ -60,10 +52,6 @@ VITE_ENABLE_OFFLINE_MODE=true
 4. Ajoute les `Build Args` suivants :
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `VITE_SUPER_ADMIN_LOGIN`
-   - `VITE_SUPER_ADMIN_PASSWORD_HASH`
-   - `VITE_SIKA_SALT`
-   - `VITE_SIKA_MGMT_SECRET`
    - `VITE_APP_URL`
    - `VITE_APP_VERSION`
    - `VITE_DEBUG_MODE`

@@ -10,7 +10,7 @@ import { useAuditStore } from '../store/useAuditStore'
 import { Activity } from 'lucide-react'
 import { useClientsStore } from '../store/useClientsStore'
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Area, AreaChart } from 'recharts'
-import { TrendingUp, DollarSign, FileText, AlertTriangle, CheckCircle, Clock, Users, Award } from 'lucide-react'
+import { TrendingUp, DollarSign, FileText, AlertTriangle, CheckCircle, Clock, Users, Award, Sparkles } from 'lucide-react'
 import { formatFCFA } from '../utils/format'
 import { isDevisEnAttente, isDevisVisibleDansListe } from '../utils/devisStatus'
 import BackendStatusIndicator from '../components/BackendStatusIndicator'
@@ -188,6 +188,28 @@ export default function DashboardEnhanced() {
   const tickFormatterMillions = useMemo(() => (value) => (typeof value === 'number' && isFinite(value)) ? `${(value / 1000000).toFixed(0)}M` : '0M', [])
   const tooltipFormatterFCFA = useMemo(() => (value) => formatFCFA(value), [])
 
+  // Évolution réelle du CA du mois par rapport au mois précédent (plus de valeur figée)
+  const evolutionMensuelle = useMemo(() => {
+    const now = new Date()
+    const prefixe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const caDuMois = (p) => factures
+      .filter((f) => String(f.date || f.dateDepot || '').startsWith(p))
+      .reduce((sum, f) => sum + (Number(f.montantTTC) || 0), 0)
+    const caCourant = caDuMois(prefixe(now))
+    const caPrecedent = caDuMois(prefixe(new Date(now.getFullYear(), now.getMonth() - 1, 1)))
+    if (caPrecedent <= 0) {
+      return {
+        positif: true,
+        texte: caCourant > 0 ? 'Premier mois de chiffre d\'affaires' : 'Aucune facture ce mois'
+      }
+    }
+    const pct = ((caCourant - caPrecedent) / caPrecedent) * 100
+    return {
+      positif: pct >= 0,
+      texte: `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}% vs mois dernier`
+    }
+  }, [factures])
+
 
 
   return (
@@ -206,30 +228,25 @@ export default function DashboardEnhanced() {
             {/* SYNTHÈSE INTELLIGENTE */}
       <div className="glass-panel p-6 rounded-xl shadow-lg mb-6 border-l-4" style={{ borderColor: 'var(--color-accent)', background: 'linear-gradient(to right, rgba(230,0,0,0.05), transparent)' }}>
         <h3 className="text-xl font-bold flex items-center gap-2" style={{ color: 'var(--color-primary)' }}>
-          <span className="text-2xl">?</span> Synthèse Intelligente de la Semaine
+          <Sparkles size={22} style={{ color: 'var(--color-accent)' }} /> Synthèse Intelligente de la Semaine
         </h3>
         <p className="text-slate-600 mt-2 text-sm">
           Félicitations, vos indicateurs sont stables. Vous avez <strong>{statsFactures.impayees} factures en attente</strong> de paiement. La priorité aujourd'hui est de suivre les <strong>{statsAO.aChiffrer} appels d'offres</strong> en cours pour maximiser le Chiffre d'Affaires du mois.
         </p>
       </div>
 
-        {/* INDICATEUR BACKEND */}
-      <div className="grid grid-cols-1 gap-4">
-        <BackendStatusIndicator variant="full" />
-      </div>
-
       {/* KPIs PRINCIPAUX */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 animate-slide-in">
-        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:scale-[1.02] hover:shadow-xl transition-all duration-300 ease-out cursor-pointer" style={{ borderColor: 'var(--color-primary)' }}>
+        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:shadow-md transition-shadow duration-300 cursor-pointer" style={{ borderColor: 'var(--color-primary)' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Chiffre d'Affaires</p>
               <p className="text-2xl font-bold mt-2" style={{ color: 'var(--color-primary)' }}>
                 {formatFCFA(stats.totalCA)}
               </p>
-              <p className="text-xs mt-1.5 font-medium" style={{ color: 'var(--color-success)' }}>
+              <p className="text-xs mt-1.5 font-medium" style={{ color: evolutionMensuelle.positif ? 'var(--color-success)' : 'var(--color-accent)' }}>
                 <TrendingUp size={14} className="inline mr-1" />
-                +12% vs mois dernier
+                {evolutionMensuelle.texte}
               </p>
             </div>
             <div className="w-12 h-12 rounded-xl flex items-center justify-center shadow-inner" style={{ backgroundColor: 'var(--color-surface-muted)' }}>
@@ -238,7 +255,7 @@ export default function DashboardEnhanced() {
           </div>
         </div>
 
-        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:scale-[1.02] hover:shadow-xl transition-all duration-300 ease-out cursor-pointer" style={{ borderColor: 'var(--color-success)' }}>
+        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:shadow-md transition-shadow duration-300 cursor-pointer" style={{ borderColor: 'var(--color-success)' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Encaissé</p>
@@ -255,7 +272,7 @@ export default function DashboardEnhanced() {
           </div>
         </div>
 
-        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:scale-[1.02] hover:shadow-xl transition-all duration-300 ease-out cursor-pointer" style={{ borderColor: 'var(--color-accent)' }}>
+        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:shadow-md transition-shadow duration-300 cursor-pointer" style={{ borderColor: 'var(--color-accent)' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Reste à Encaisser</p>
@@ -272,7 +289,7 @@ export default function DashboardEnhanced() {
           </div>
         </div>
 
-        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:scale-[1.02] hover:shadow-xl transition-all duration-300 ease-out cursor-pointer" style={{ borderColor: '#9C27B0' }}>
+        <div className="glass-panel p-6 rounded-xl shadow-lg border-l-4 glow-blue hover:shadow-md transition-shadow duration-300 cursor-pointer" style={{ borderColor: '#9C27B0' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Solde Caisse</p>
@@ -288,6 +305,11 @@ export default function DashboardEnhanced() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* INDICATEUR BACKEND (compact, sous les KPI) */}
+      <div className="glass-panel rounded-[var(--radius-ui)] border border-border px-4 py-3">
+        <BackendStatusIndicator variant="compact" />
       </div>
 
       {/* STATISTIQUES RAPIDES */}
@@ -592,7 +614,7 @@ export default function DashboardEnhanced() {
           <div className="grid grid-cols-2 gap-3">
             <button 
               onClick={() => navigate('/devis/liste')}
-              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:scale-[1.03] hover:shadow-md transition-all duration-300" 
+              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:shadow-md transition-shadow duration-300" 
               style={{ backgroundColor: 'var(--color-surface-muted)' }}
             >
               <p className="text-2xl mb-2">📋</p>
@@ -600,7 +622,7 @@ export default function DashboardEnhanced() {
             </button>
             <button 
               onClick={() => navigate('/factures')}
-              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:scale-[1.03] hover:shadow-md transition-all duration-300" 
+              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:shadow-md transition-shadow duration-300" 
               style={{ backgroundColor: 'var(--color-accent-light)' }}
             >
               <p className="text-2xl mb-2">🧾</p>
@@ -608,7 +630,7 @@ export default function DashboardEnhanced() {
             </button>
             <button 
               onClick={() => navigate('/encaissements')}
-              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:scale-[1.03] hover:shadow-md transition-all duration-300" 
+              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:shadow-md transition-shadow duration-300" 
               style={{ backgroundColor: '#E8F5E9' }}
             >
               <p className="text-2xl mb-2">💰</p>
@@ -616,7 +638,7 @@ export default function DashboardEnhanced() {
             </button>
             <button 
               onClick={() => navigate('/planification')}
-              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:scale-[1.03] hover:shadow-md transition-all duration-300" 
+              className="p-4 rounded-xl text-left border border-slate-200/50 hover:border-slate-300 hover:shadow-md transition-shadow duration-300" 
               style={{ backgroundColor: '#F3E5F5' }}
             >
               <p className="text-2xl mb-2">🚀</p>

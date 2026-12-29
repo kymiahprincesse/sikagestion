@@ -5,13 +5,9 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
+        # Uniquement des valeurs publiques : aucune clé secrète dans le build navigateur
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
-        VITE_SUPABASE_SERVICE_ROLE: ${VITE_SUPABASE_SERVICE_ROLE}
-        VITE_SUPER_ADMIN_LOGIN: ${VITE_SUPER_ADMIN_LOGIN}
-        VITE_SUPER_ADMIN_PASSWORD_HASH: ${VITE_SUPER_ADMIN_PASSWORD_HASH}
-        VITE_SIKA_SALT: ${VITE_SIKA_SALT}
-        VITE_SIKA_MGMT_SECRET: ${VITE_SIKA_MGMT_SECRET}
         VITE_APP_URL: ${VITE_APP_URL:-}
         VITE_APP_VERSION: ${VITE_APP_VERSION:-1.0.0}
         VITE_DEBUG_MODE: ${VITE_DEBUG_MODE:-false}

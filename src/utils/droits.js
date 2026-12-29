@@ -159,50 +159,5 @@ export const getModulesAccessibles = (role) => {
   );
 };
 
-// Liste du personnel SIKA avec leurs identifiants
-export const PERSONNEL_SIKA = [
-  { id: 1, nom: 'KOMLAN AMEMATCHRON', login: 'komlan', motDePasse: 'admin123', role: 'ADMIN' },
-  { id: 2, nom: 'ANANI ALIDA OLGA', login: 'anani', motDePasse: 'compta123', role: 'COMPTABLE' },
-  { id: 3, nom: 'KOUASSI JULIANA', login: 'kouassi', motDePasse: 'sec123', role: 'SECRETAIRE' },
-  { id: 4, nom: 'Technicien 1', login: 'tech1', motDePasse: 'tech123', role: 'TECHNICIEN' },
-  { id: 5, nom: 'Technicien 2', login: 'tech2', motDePasse: 'tech456', role: 'TECHNICIEN' },
-  { id: 6, nom: 'Technicien 3', login: 'tech3', motDePasse: 'tech789', role: 'TECHNICIEN' },
-  { id: 7, nom: 'Technicien 4', login: 'tech4', motDePasse: 'tech012', role: 'TECHNICIEN' },
-  { id: 8, nom: 'Technicien 5', login: 'tech5', motDePasse: 'tech345', role: 'TECHNICIEN' },
-  { id: 9, nom: 'Technicien 6', login: 'tech6', motDePasse: 'tech678', role: 'TECHNICIEN' },
-  { id: 10, nom: 'Technicien 7', login: 'tech7', motDePasse: 'tech901', role: 'TECHNICIEN' },
-  { id: 11, nom: 'Technicien 8', login: 'tech8', motDePasse: 'tech234', role: 'TECHNICIEN' },
-  { id: 12, nom: 'Technicien 9', login: 'tech9', motDePasse: 'tech567', role: 'TECHNICIEN' },
-  { id: 13, nom: 'Technicien 10', login: 'tech10', motDePasse: 'tech890', role: 'TECHNICIEN' }
-];
-
-// Vérifier les identifiants d'un utilisateur
-export const verifierIdentifiants = (login, motDePasse) => {
-  const utilisateur = PERSONNEL_SIKA.find(
-    (p) => p.login === login && p.motDePasse === motDePasse
-  );
-  
-  if (utilisateur) {
-    const { motDePasse: _, ...utilisateurSansMdp } = utilisateur;
-    return { success: true, utilisateur: utilisateurSansMdp };
-  }
-  
-  return { success: false, message: 'Login ou mot de passe incorrect' };
-};
-
-// Obtenir un utilisateur par son ID
-export const getUtilisateurById = (id) => {
-  const utilisateur = PERSONNEL_SIKA.find((p) => p.id === id);
-  if (utilisateur) {
-    const { motDePasse: _, ...utilisateurSansMdp } = utilisateur;
-    return utilisateurSansMdp;
-  }
-  return null;
-};
-
-// Obtenir tous les utilisateurs d'un rôle spécifique
-export const getUtilisateursByRole = (role) => {
-  return PERSONNEL_SIKA
-    .filter((p) => p.role === role)
-    .map(({ motDePasse: _, ...utilisateur }) => utilisateur);
-};
+// Les identifiants ne sont plus stockés dans le code source (sécurité).
+// L'authentification passe par Supabase Auth et la table `utilisateurs`.

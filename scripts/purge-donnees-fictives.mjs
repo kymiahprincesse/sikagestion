@@ -6,8 +6,13 @@
 
 import { createClient } from '@supabase/supabase-js'
 
-const SUPABASE_URL = 'https://keyfnghpisdwwayrmlfk.supabase.co'
-const SERVICE_ROLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtleWZuZ2hwaXNkd3dheXJtbGZrIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MDA2MDc0NSwiZXhwIjoyMDk1NjM2NzQ1fQ.oxeZXO4ANmjCuaHWXB60feqaEw-SakbCjOCdiorLLj8'
+// Clés lues depuis l'environnement — ne jamais écrire de clé service_role dans le dépôt
+const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE
+if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
+  console.error('Définir SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY dans l environnement avant de lancer ce script.')
+  process.exit(1)
+}
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY)
 

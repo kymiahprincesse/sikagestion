@@ -209,7 +209,7 @@ const Utilisateurs = () => {
 
   const handleSauvegarderMotDePasse = async () => {
     if (passwordData.nouveau !== passwordData.confirmation) { afficherMessage('error', 'Les mots de passe ne correspondent pas'); return; }
-    if (passwordData.nouveau.length < 6) { afficherMessage('error', 'Minimum 6 caractères'); return; }
+    if (passwordData.nouveau.length < 8) { afficherMessage('error', 'Minimum 8 caractères (majuscule, minuscule, chiffre)'); return; }
     const result = await changerMotDePasse(modeMotDePasse, passwordData.ancien, passwordData.nouveau);
     if (result.success) {
       const user = utilisateurs.find(u => u.id === modeMotDePasse);
@@ -221,7 +221,7 @@ const Utilisateurs = () => {
 
   const handleConfirmReinit = async () => {
     if (modalReinit.mdp !== modalReinit.mdpConfirm) { afficherMessage('error', 'Les mots de passe ne correspondent pas'); return; }
-    if (modalReinit.mdp.length < 6) { afficherMessage('error', 'Minimum 6 caractères'); return; }
+    if (modalReinit.mdp.length < 8) { afficherMessage('error', 'Minimum 8 caractères (majuscule, minuscule, chiffre)'); return; }
     setLoadingReinit(true);
     try {
       const result = await reinitialiserMotDePasse(modalReinit.user.id, modalReinit.mdp);
@@ -245,7 +245,7 @@ const Utilisateurs = () => {
   const handleSauvegarderAjout = async () => {
     if (!formData.nom || !formData.login || !formData.motDePasse) { afficherMessage('error', 'Nom, login et mot de passe sont obligatoires'); return; }
     if (!formData.email) { afficherMessage('error', 'L\'email est obligatoire pour créer un compte Supabase'); return; }
-    if (formData.motDePasse.length < 6) { afficherMessage('error', 'Minimum 6 caractères pour le mot de passe'); return; }
+    if (formData.motDePasse.length < 8) { afficherMessage('error', 'Minimum 8 caractères (majuscule, minuscule, chiffre) pour le mot de passe'); return; }
 
     // Vérifier que l'utilisateur est connecté et a un rôle
     const currentRole = normalizeRole(utilisateurConnecte?.role);
@@ -284,7 +284,7 @@ const Utilisateurs = () => {
   };
 
   const handleLierAuth = async () => {
-    if (!modalLierAuth.mdp || modalLierAuth.mdp.length < 6) { afficherMessage('error', 'Mot de passe: minimum 6 caractères'); return; }
+    if (!modalLierAuth.mdp || modalLierAuth.mdp.length < 8) { afficherMessage('error', 'Mot de passe : minimum 8 caractères (majuscule, minuscule, chiffre)'); return; }
     setLoadingLier(true);
     try {
       const result = await lierAuthSupabase(modalLierAuth.user.id, modalLierAuth.mdp);
@@ -443,7 +443,7 @@ const Utilisateurs = () => {
                         type={showPwd.ajout ? 'text' : 'password'}
                         value={formData.motDePasse || ''}
                         onChange={e => setFormData({ ...formData, motDePasse: e.target.value })}
-                        placeholder="Min. 6 caractères"
+                        placeholder="Min. 8 car. (Maj+min+chiffre)"
                         style={{ width: '100%', padding: '8px 36px 8px 12px', border: '1.5px solid var(--color-border)', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                       />
                       <button type="button" onClick={() => setShowPwd(p => ({ ...p, ajout: !p.ajout }))}
@@ -796,7 +796,7 @@ const Utilisateurs = () => {
                   { icon: '👤', text: 'Chaque document enregistre "Établi par : [NOM PRÉNOM]"' },
                   { icon: '⏱️', text: 'Déconnexion automatique après 30 minutes d\'inactivité' },
                   { icon: '🛡️', text: 'Le dernier administrateur actif ne peut pas être supprimé' },
-                  { icon: '🔑', text: 'Les mots de passe doivent contenir au minimum 6 caractères' },
+                  { icon: '🔑', text: 'Les mots de passe doivent contenir au minimum 8 caractères (majuscule, minuscule, chiffre)' },
                 ].map((r, i) => (
                   <div key={i} style={{ display: 'flex', gap: '10px', padding: '10px 14px', background: 'var(--color-bg-light)', borderRadius: '8px', fontSize: '13px', color: '#444' }}>
                     <span>{r.icon}</span>
@@ -866,7 +866,7 @@ const Utilisateurs = () => {
                   <div style={{ position: 'relative' }}>
                     <input type={showPwd.reinit ? 'text' : 'password'} value={modalReinit.mdp}
                       onChange={e => setModalReinit(m => ({ ...m, mdp: e.target.value }))}
-                      placeholder="Minimum 6 caractères"
+                      placeholder="Min. 8 car. (Maj+min+chiffre)"
                       style={{ width: '100%', padding: '9px 36px 9px 12px', border: '1.5px solid var(--color-border)', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                     />
                     <button type="button" onClick={() => setShowPwd(p => ({ ...p, reinit: !p.reinit }))}
@@ -898,7 +898,7 @@ const Utilisateurs = () => {
                   <div style={{ background: 'var(--color-bg-light)', borderRadius: '6px', padding: '8px 12px', fontSize: '12px' }}>
                     <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                       <span style={{ color: modalReinit.mdp.length >= 6 ? 'var(--color-success)' : 'var(--color-accent)' }}>
-                        {modalReinit.mdp.length >= 6 ? '✓' : '✗'} Min. 6 caractères
+                        {modalReinit.mdp.length >= 8 ? '✓' : '✗'} Min. 8 caractères
                       </span>
                       <span style={{ color: /[A-Z]/.test(modalReinit.mdp) ? 'var(--color-success)' : 'var(--color-border)' }}>
                         {/[A-Z]/.test(modalReinit.mdp) ? '✓' : '○'} Majuscule
@@ -941,7 +941,7 @@ const Utilisateurs = () => {
               <div style={{ position: 'relative' }}>
                 <input type={showPwd.lier ? 'text' : 'password'} value={modalLierAuth.mdp}
                   onChange={e => setModalLierAuth(m => ({ ...m, mdp: e.target.value }))}
-                  placeholder="Minimum 6 caractères"
+                  placeholder="Min. 8 car. (Maj+min+chiffre)"
                   style={{ width: '100%', padding: '9px 36px 9px 12px', border: '1.5px solid var(--color-border)', borderRadius: '6px', fontSize: '13px', boxSizing: 'border-box' }}
                 />
                 <button type="button" onClick={() => setShowPwd(p => ({ ...p, lier: !p.lier }))}
