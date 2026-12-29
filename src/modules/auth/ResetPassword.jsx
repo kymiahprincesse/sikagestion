@@ -386,7 +386,7 @@ const ResetPassword = () => {
                   <KeyRound size={26} style={{ color: 'var(--color-primary)', margin: '0 auto 6px' }} />
                   <h2 className="text-lg font-bold" style={{ color: 'var(--color-primary)' }}>Vérifier le code reçu</h2>
                   <p className="text-sm mt-1" style={{ color: '#666' }}>
-                    Entrez votre email et le code à 6 chiffres reçu dans l'email Supabase.
+                    Entrez votre email et le code à 6 chiffres reçu par email.
                   </p>
                 </div>
 
